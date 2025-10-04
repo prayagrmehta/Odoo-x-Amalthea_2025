@@ -1,4 +1,5 @@
 const express = require("express");
+const axios = require("axios");
 const prisma = require("../prisma/client");
 const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 
@@ -6,12 +7,53 @@ const router = express.Router();
 
 // Helper function to create approval workflow
 const createApprovalWorkflow = async (expense, userId, companyId) => {
-  // Get approval rules for the company
+  // Get company information including base currency
+  const company = await prisma.company.findUnique({
+    where: { id: companyId },
+    select: { currency: true },
+  });
+
+  let expenseAmountInBaseCurrency = expense.amount;
+  let conversionUsed = false;
+
+  // Convert expense amount to company base currency if different
+  if (expense.currency !== company.currency) {
+    try {
+      console.log(
+        `🔄 Converting ${expense.amount} ${expense.currency} to ${company.currency}`
+      );
+
+      const response = await axios.get(
+        `https://api.exchangerate-api.com/v4/latest/${expense.currency}`
+      );
+
+      if (response.data.rates[company.currency]) {
+        const exchangeRate = response.data.rates[company.currency];
+        expenseAmountInBaseCurrency = parseFloat(
+          (expense.amount * exchangeRate).toFixed(2)
+        );
+        conversionUsed = true;
+
+        console.log(
+          `💱 Converted: ${expense.amount} ${expense.currency} = ${expenseAmountInBaseCurrency} ${company.currency} (rate: ${exchangeRate})`
+        );
+      } else {
+        console.warn(
+          `⚠️ No exchange rate found for ${expense.currency} to ${company.currency}, using original amount`
+        );
+      }
+    } catch (error) {
+      console.error("Currency conversion error:", error);
+      console.warn("⚠️ Using original amount due to conversion error");
+    }
+  }
+
+  // Get approval rules for the company using converted amount
   const rules = await prisma.approvalRule.findMany({
     where: {
       companyId: companyId,
       OR: [
-        { amountThreshold: { lte: expense.amount } },
+        { amountThreshold: { lte: expenseAmountInBaseCurrency } },
         { amountThreshold: null },
       ],
     },
@@ -191,6 +233,12 @@ router.get("/my", authenticateToken, async (req, res) => {
 // Get pending approvals (for managers/approvers)
 router.get("/pending", authenticateToken, async (req, res) => {
   try {
+    console.log(
+      "🔍 Fetching pending approvals for user:",
+      req.user.id,
+      req.user.name
+    );
+
     const approvals = await prisma.approval.findMany({
       where: { approverId: req.user.id, status: "pending" },
       include: {
@@ -200,6 +248,13 @@ router.get("/pending", authenticateToken, async (req, res) => {
       },
       orderBy: { createdAt: "desc" },
     });
+
+    console.log(
+      "📋 Found",
+      approvals.length,
+      "pending approvals for user",
+      req.user.name
+    );
     res.json(approvals);
   } catch (error) {
     console.error("Get pending approvals error:", error);

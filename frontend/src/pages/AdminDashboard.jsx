@@ -103,6 +103,16 @@ export default function AdminDashboard() {
     }
   };
 
+  const deleteApprovalRule = async (ruleId) => {
+    try {
+      await api.delete(`/approval-rules/${ruleId}`);
+      fetchApprovalRules(); // Refresh the list
+    } catch (error) {
+      console.error("Failed to delete approval rule:", error);
+      alert("Failed to delete approval rule");
+    }
+  };
+
   const addApproverToSequence = (userId) => {
     if (!newRule.step_order.includes(userId)) {
       setNewRule({
@@ -305,20 +315,29 @@ export default function AdminDashboard() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">
-                    Amount Threshold
+                    Amount Threshold (Company Base Currency)
                   </label>
-                  <input
-                    type="number"
-                    className="w-full p-2 border rounded"
-                    placeholder="0.00"
-                    value={newRule.amount_threshold}
-                    onChange={(e) =>
-                      setNewRule({
-                        ...newRule,
-                        amount_threshold: parseFloat(e.target.value) || 0,
-                      })
-                    }
-                  />
+                  <div className="relative">
+                    <input
+                      type="number"
+                      className="w-full p-2 border rounded pr-12"
+                      placeholder="0.00"
+                      value={newRule.amount_threshold}
+                      onChange={(e) =>
+                        setNewRule({
+                          ...newRule,
+                          amount_threshold: parseFloat(e.target.value) || 0,
+                        })
+                      }
+                    />
+                    <span className="absolute right-3 top-2 text-gray-500 text-sm">
+                      USD
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-1">
+                    💡 All expenses will be converted to USD for threshold
+                    comparison
+                  </p>
                 </div>
               </div>
 
@@ -442,6 +461,51 @@ export default function AdminDashboard() {
             </form>
           </div>
 
+          {/* Rules Overview */}
+          {approvalRules.length > 0 && (
+            <div className="bg-blue-50 p-4 rounded shadow mb-6">
+              <h3 className="text-lg font-semibold mb-3 text-blue-800">
+                📋 How Your Approval Rules Work
+              </h3>
+              <div className="space-y-2">
+                <p className="text-sm text-blue-700 mb-2">
+                  <strong>💱 Multi-Currency Support:</strong> All expenses are
+                  converted to USD (company base currency) for threshold
+                  comparison using real-time exchange rates.
+                </p>
+                <p className="text-sm text-blue-700 mb-2">
+                  <strong>Rule Priority:</strong> System uses the rule with the
+                  highest applicable amount threshold.
+                </p>
+                {approvalRules
+                  .sort(
+                    (a, b) =>
+                      (b.amountThreshold || b.amount_threshold || 0) -
+                      (a.amountThreshold || a.amount_threshold || 0)
+                  )
+                  .map((rule, index) => (
+                    <div key={rule.id} className="text-sm">
+                      <strong className="text-blue-800">
+                        $USD {rule.amountThreshold || rule.amount_threshold}+
+                        expenses:
+                      </strong>
+                      <span className="text-blue-600 ml-2">
+                        {(rule.ruleType || rule.rule_type) === "percentage" &&
+                          `${rule.threshold}% of managers must approve`}
+                        {(rule.ruleType || rule.rule_type) ===
+                          "specific_approver" &&
+                          `${
+                            rule.Approver?.name || "Specific approver"
+                          } must approve`}
+                        {(rule.ruleType || rule.rule_type) === "sequential" &&
+                          "Sequential approval required"}
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+
           <div className="bg-white p-6 rounded shadow">
             <h3 className="text-lg font-semibold mb-4">Approval Rules</h3>
             <div className="space-y-4">
@@ -458,8 +522,15 @@ export default function AdminDashboard() {
                           "Sequential Approval"}
                       </h4>
                       <p className="text-sm text-gray-600">
-                        Amount Threshold: $
+                        Amount Threshold: $USD{" "}
                         {rule.amountThreshold || rule.amount_threshold}
+                      </p>
+                      <p className="text-sm text-blue-600 font-medium">
+                        🔔 Triggers for expenses ≥ $USD{" "}
+                        {rule.amountThreshold || rule.amount_threshold}
+                        <span className="text-xs text-gray-500 ml-2">
+                          (converted from any currency)
+                        </span>
                       </p>
                       {rule.ruleType === "specific_approver" &&
                         (rule.Approver || rule.approver_id) && (
@@ -496,7 +567,7 @@ export default function AdminDashboard() {
                         if (
                           confirm("Are you sure you want to delete this rule?")
                         ) {
-                          // Add delete functionality here
+                          deleteApprovalRule(rule.id);
                         }
                       }}
                       className="text-red-600 hover:text-red-800"

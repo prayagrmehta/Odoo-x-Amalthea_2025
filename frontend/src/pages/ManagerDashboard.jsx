@@ -1,18 +1,40 @@
 import React, { useState, useEffect } from "react";
 import api from "../services/api";
+import { useAuth } from "../services/auth.jsx";
 
 export default function ManagerDashboard() {
+  const { user, token } = useAuth();
   const [approvals, setApprovals] = useState([]);
   const [exchangeRates, setExchangeRates] = useState({});
 
   useEffect(() => {
-    fetchPending();
-    fetchExchangeRates();
-  }, []);
+    console.log("🔍 ManagerDashboard mounted");
+    console.log("Current user:", user);
+    console.log("Current token:", token ? "EXISTS" : "MISSING");
+    console.log(
+      "API Auth header:",
+      api.defaults.headers.common["Authorization"]
+    );
+
+    if (user && token) {
+      fetchPending();
+      fetchExchangeRates();
+    }
+  }, [user, token]);
 
   const fetchPending = async () => {
-    const res = await api.get("/expenses/pending");
-    setApprovals(res.data);
+    try {
+      console.log("🔄 Fetching pending expenses...");
+      const res = await api.get("/expenses/pending");
+      console.log("✅ Pending expenses fetched:", res.data.length);
+      setApprovals(res.data);
+    } catch (error) {
+      console.error(
+        "❌ Failed to fetch pending expenses:",
+        error.response?.status,
+        error.response?.data
+      );
+    }
   };
 
   const fetchExchangeRates = async () => {
