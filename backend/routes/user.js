@@ -21,10 +21,24 @@ router.get(
           role: true,
           companyId: true,
           createdAt: true,
+          managedBy: {
+            include: {
+              Manager: {
+                select: { id: true, name: true, email: true },
+              },
+            },
+          },
         },
       });
 
-      res.json(users);
+      // Transform data to include manager_id for frontend compatibility
+      const usersWithManagerId = users.map((user) => ({
+        ...user,
+        manager_id: user.managedBy[0]?.Manager?.id || null,
+        manager: user.managedBy[0]?.Manager || null,
+      }));
+
+      res.json(usersWithManagerId);
     } catch (error) {
       console.error("Get users error:", error);
       res.status(500).json({ error: "Failed to fetch users" });
@@ -132,10 +146,35 @@ router.put(
           return res.status(404).json({ error: "Manager not found" });
       }
 
-      const updated = await prisma.user.update({
-        where: { id: Number(id) },
-        data: { managerId: manager_id || null },
+      // First, remove any existing manager relationship for this employee
+      await prisma.employeeManager.deleteMany({
+        where: { employeeId: Number(id) },
       });
+
+      // If a new manager is specified, create the relationship
+      if (manager_id) {
+        await prisma.employeeManager.create({
+          data: {
+            employeeId: Number(id),
+            managerId: Number(manager_id),
+          },
+        });
+      }
+
+      // Get the updated user with manager info
+      const updated = await prisma.user.findUnique({
+        where: { id: Number(id) },
+        include: {
+          managedBy: {
+            include: {
+              Manager: {
+                select: { id: true, name: true, email: true },
+              },
+            },
+          },
+        },
+      });
+
       res.json({
         message: "Manager updated successfully",
         user: {
@@ -143,7 +182,7 @@ router.put(
           name: updated.name,
           email: updated.email,
           role: updated.role,
-          manager_id: updated.managerId,
+          manager: updated.managedBy[0]?.Manager || null,
         },
       });
     } catch (error) {

@@ -47,20 +47,21 @@ model Company {
 }
 
 model User {
-    id        Int               @id @default(autoincrement())
-    companyId Int
-    name      String
-    email     String            @unique
-    password  String
-    role      Role              @default(employee)
-    company   Company           @relation(fields: [companyId], references: [id])
-    expenses  Expense[]
-    approvals Approval[]        @relation("ApproverApprovals")
+    id           Int               @id @default(autoincrement())
+    companyId    Int
+    name         String
+    email        String            @unique
+    password     String
+    role         Role              @default(employee)
+    company      Company           @relation(fields: [companyId], references: [id])
+    expenses     Expense[]
+    approvals    Approval[]        @relation("ApproverApprovals")
+    approvalRules ApprovalRule[]   @relation("RuleApprover")
     // employee-manager relations
-    managedBy EmployeeManager[] @relation("ManagedEmployee")
-    manages   EmployeeManager[] @relation("Managers")
-    createdAt DateTime          @default(now())
-    updatedAt DateTime          @updatedAt
+    managedBy    EmployeeManager[] @relation("ManagedEmployee")
+    manages      EmployeeManager[] @relation("Managers")
+    createdAt    DateTime          @default(now())
+    updatedAt    DateTime          @updatedAt
 }
 
 model EmployeeManager {
@@ -112,6 +113,7 @@ model ApprovalRule {
     stepOrder       String? // JSON string array for sequential order
     amountThreshold Float?   @default(0)
     Company         Company  @relation(fields: [companyId], references: [id])
+    Approver        User?    @relation("RuleApprover", fields: [approverId], references: [id])
     createdAt       DateTime @default(now())
     updatedAt       DateTime @updatedAt
 }
