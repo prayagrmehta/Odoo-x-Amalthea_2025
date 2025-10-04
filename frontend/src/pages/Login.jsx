@@ -45,100 +45,164 @@ export default function Login() {
   };
 
   return (
-    <div className="max-w-md mx-auto bg-white p-6 rounded shadow">
-      <h2 className="text-xl font-bold mb-4">Login</h2>
-      {error && <div className="text-red-600 mb-2">{error}</div>}
-      
-      {!showForgotPassword ? (
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium mb-1">Email</label>
-            <input
-              type="email"
-              className="w-full p-2 border rounded"
-              placeholder="your@email.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
+    <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+      <div className="sm:mx-auto sm:w-full sm:max-w-md">
+        <div className="flex justify-center">
+          <div className="w-16 h-16 bg-gradient-to-r from-blue-600 to-purple-600 rounded-lg flex items-center justify-center">
+            <span className="text-white text-2xl font-bold">E</span>
           </div>
-          <div>
-            <label className="block text-sm font-medium mb-1">Password</label>
-            <input
-              type="password"
-              className="w-full p-2 border rounded"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
-          <button type="submit" className="w-full bg-blue-600 text-white p-2 rounded hover:bg-blue-700">
-            Login
-          </button>
-          <div className="text-center">
-            <button
-              type="button"
-              onClick={() => setShowForgotPassword(true)}
-              className="text-blue-600 hover:text-blue-800 text-sm"
-            >
-              Forgot password?
-            </button>
-          </div>
-        </form>
-      ) : (
-        <div>
-          <h3 className="text-lg font-semibold mb-4">Reset Password</h3>
-          {forgotPasswordMessage && (
-            <div className={`mb-4 p-3 rounded ${
-              forgotPasswordMessage.includes('successfully') 
-                ? 'bg-green-100 text-green-800' 
-                : 'bg-red-100 text-red-800'
-            }`}>
-              {forgotPasswordMessage}
-            </div>
-          )}
-          <form onSubmit={handleForgotPassword} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium mb-1">Email</label>
-              <input
-                type="email"
-                className="w-full p-2 border rounded"
-                placeholder="your@email.com"
-                value={forgotPasswordEmail}
-                onChange={(e) => setForgotPasswordEmail(e.target.value)}
-                required
-              />
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowForgotPassword(false);
-                  setForgotPasswordMessage("");
-                }}
-                className="flex-1 bg-gray-600 text-white p-2 rounded hover:bg-gray-700"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="flex-1 bg-blue-600 text-white p-2 rounded hover:bg-blue-700"
-              >
-                Send Reset
-              </button>
-            </div>
-          </form>
         </div>
-      )}
-      
-      <div className="mt-4 text-center">
-        <p className="text-sm text-gray-600">
-          Don't have an account?{" "}
-          <a href="/signup" className="text-blue-600 hover:text-blue-800">
-            Sign up
-          </a>
+        <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
+          Welcome back
+        </h2>
+        <p className="mt-2 text-center text-sm text-gray-600">
+          Sign in to your Expense Manager account
         </p>
+      </div>
+
+      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
+        <div className="card-odoo">
+          <div className="card-body">
+            {error && (
+              <div className="mb-4 p-3 rounded-md bg-red-50 border border-red-200">
+                <div className="text-red-800 text-sm">{error}</div>
+              </div>
+            )}
+            
+            {!showForgotPassword ? (
+              <form onSubmit={handleSubmit} className="form-odoo">
+                <div className="form-group">
+                  <label className="form-label">Email address</label>
+                  <input
+                    type="email"
+                    className="form-control"
+                    placeholder="Enter your email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Password</label>
+                  <input
+                    type="password"
+                    className="form-control"
+                    placeholder="Enter your password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                  />
+                </div>
+                
+                <div className="flex items-center justify-between mb-6">
+                  <div className="flex items-center">
+                    <input
+                      id="remember-me"
+                      name="remember-me"
+                      type="checkbox"
+                      className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                    />
+                    <label htmlFor="remember-me" className="ml-2 block text-sm text-gray-900">
+                      Remember me
+                    </label>
+                  </div>
+
+                  <div className="text-sm">
+                    <button
+                      type="button"
+                      onClick={() => setShowForgotPassword(true)}
+                      className="font-medium text-blue-600 hover:text-blue-500"
+                    >
+                      Forgot your password?
+                    </button>
+                  </div>
+                </div>
+
+                <button type="submit" className="btn-odoo btn-primary w-full">
+                  Sign in
+                </button>
+              </form>
+            ) : (
+              <div>
+                <div className="text-center mb-6">
+                  <h3 className="text-lg font-semibold text-gray-900">Reset your password</h3>
+                  <p className="text-sm text-gray-600 mt-1">
+                    Enter your email address and we'll send you a reset link
+                  </p>
+                </div>
+                
+                {forgotPasswordMessage && (
+                  <div className={`mb-4 p-3 rounded-md ${
+                    forgotPasswordMessage.includes('successfully') || forgotPasswordMessage.includes('New password')
+                      ? 'bg-green-50 border border-green-200' 
+                      : 'bg-red-50 border border-red-200'
+                  }`}>
+                    <div className={`text-sm ${
+                      forgotPasswordMessage.includes('successfully') || forgotPasswordMessage.includes('New password')
+                        ? 'text-green-800' 
+                        : 'text-red-800'
+                    }`}>
+                      {forgotPasswordMessage}
+                    </div>
+                  </div>
+                )}
+                
+                <form onSubmit={handleForgotPassword} className="form-odoo">
+                  <div className="form-group">
+                    <label className="form-label">Email address</label>
+                    <input
+                      type="email"
+                      className="form-control"
+                      placeholder="Enter your email"
+                      value={forgotPasswordEmail}
+                      onChange={(e) => setForgotPasswordEmail(e.target.value)}
+                      required
+                    />
+                  </div>
+                  
+                  <div className="flex space-x-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowForgotPassword(false);
+                        setForgotPasswordMessage("");
+                      }}
+                      className="btn-odoo btn-secondary flex-1"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="btn-odoo btn-primary flex-1"
+                    >
+                      Send Reset Link
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+            
+            <div className="mt-6">
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-gray-300" />
+                </div>
+                <div className="relative flex justify-center text-sm">
+                  <span className="px-2 bg-white text-gray-500">New to Expense Manager?</span>
+                </div>
+              </div>
+
+              <div className="mt-6 text-center">
+                <a
+                  href="/signup"
+                  className="font-medium text-blue-600 hover:text-blue-500"
+                >
+                  Create your account
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
