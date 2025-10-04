@@ -1,7 +1,27 @@
 import React, { useState, useEffect } from "react";
+import { 
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell, LineChart, Line, Area, AreaChart
+} from 'recharts';
+import { 
+  Users, DollarSign, FileText, Clock, TrendingUp, TrendingDown,
+  Filter, Search, Download, MoreHorizontal, Eye, Edit, Trash2,
+  Plus, Settings, CheckCircle, XCircle, AlertCircle
+} from 'lucide-react';
 import api from "../services/api";
 import { useAuth } from "../services/auth.jsx";
 import AvatarDropdown from "../components/AvatarDropdown.jsx";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
+import { Button } from "../components/ui/button";
+import { 
+  convertCurrency, 
+  formatCurrency, 
+  getAvailableCurrencies, 
+  convertAndSumExpenses,
+  groupExpensesByCurrency 
+} from "../services/currency";
+
+const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8'];
 
 export default function AdminDashboard() {
   const { user, token } = useAuth();
@@ -58,6 +78,13 @@ export default function AdminDashboard() {
     }
   }, [user, token]);
 
+  useEffect(() => {
+    // Recalculate stats when currency changes
+    if (expenses.length > 0) {
+      calculateStats();
+    }
+  }, [selectedCurrency, expenses]);
+
   const fetchData = async () => {
     try {
       setLoading(true);
@@ -68,6 +95,80 @@ export default function AdminDashboard() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const calculateStats = () => {
+    const totalAmount = convertAndSumExpenses(expenses, selectedCurrency);
+    const pendingExpenses = expenses.filter(e => e.status === 'pending');
+    
+    setStats({
+      totalUsers: users.length,
+      totalExpenses: expenses.length,
+      pendingApprovals: pendingExpenses.length,
+      totalAmount: totalAmount,
+      activeRules: approvalRules.length,
+    });
+  };
+
+  // Generate chart data for expenses by month
+  const getExpensesByMonth = () => {
+    const monthlyData = {};
+    
+    expenses.forEach(expense => {
+      const date = new Date(expense.created_at);
+      const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+      const monthName = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+      
+      if (!monthlyData[monthKey]) {
+        monthlyData[monthKey] = { month: monthName, amount: 0, count: 0 };
+      }
+      
+      const convertedAmount = convertCurrency(
+        expense.amount,
+        expense.currency || 'USD',
+        selectedCurrency
+      );
+      
+      monthlyData[monthKey].amount += convertedAmount;
+      monthlyData[monthKey].count += 1;
+    });
+
+    return Object.values(monthlyData).sort((a, b) => a.month.localeCompare(b.month));
+  };
+
+  // Generate data for expenses by status
+  const getExpensesByStatus = () => {
+    const statusData = {};
+    
+    expenses.forEach(expense => {
+      const status = expense.status || 'pending';
+      if (!statusData[status]) {
+        statusData[status] = { status, amount: 0, count: 0 };
+      }
+      
+      const convertedAmount = convertCurrency(
+        expense.amount,
+        expense.currency || 'USD',
+        selectedCurrency
+      );
+      
+      statusData[status].amount += convertedAmount;
+      statusData[status].count += 1;
+    });
+
+    return Object.values(statusData);
+  };
+
+  // Generate data for expenses by currency (original currencies)
+  const getExpensesByCurrency = () => {
+    const currencyGroups = groupExpensesByCurrency(expenses);
+    
+    return Object.entries(currencyGroups).map(([currency, data]) => ({
+      currency,
+      amount: data.total,
+      count: data.count,
+      convertedAmount: convertCurrency(data.total, currency, selectedCurrency)
+    }));
   };
 
   const fetchUsers = async () => {
@@ -231,7 +332,41 @@ export default function AdminDashboard() {
     </div>
   );
 
-  const currentStats = calculateStats();
+    };
+
+  const StatCard = ({ title, value, icon: Icon, trend, change }) => (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+        <CardTitle className="text-sm font-medium">{title}</CardTitle>
+        <Icon className="h-4 w-4 text-muted-foreground" />
+      </CardHeader>
+      <CardContent>
+        <div className="text-2xl font-bold">{value}</div>
+        {trend && (
+          <p className="text-xs text-muted-foreground">
+            <span className={`inline-flex items-center ${
+              trend === 'up' ? 'text-green-600' : 'text-red-600'
+            }`}>
+              {trend === 'up' ? <TrendingUp className="h-3 w-3 mr-1" /> : <TrendingDown className="h-3 w-3 mr-1" />}
+              {change}
+            </span>
+            {" from last month"}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600"></div>
+          <p className="mt-4 text-gray-600">Loading dashboard data...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">

@@ -288,6 +288,44 @@ router.put("/:id/submit", authenticateToken, async (req, res) => {
   }
 });
 
+// Get all expenses (Admin only)
+router.get(
+  "/all",
+  authenticateToken,
+  authorizeRoles("admin"),
+  async (req, res) => {
+    try {
+      const expenses = await prisma.expense.findMany({
+        include: {
+          User: {
+            select: { id: true, name: true, email: true, role: true },
+          },
+          approvals: {
+            include: {
+              Approver: {
+                select: { id: true, name: true, email: true, role: true },
+              },
+            },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+      });
+
+      // Transform data to include user and created_at for frontend compatibility
+      const expensesWithUser = expenses.map((expense) => ({
+        ...expense,
+        created_at: expense.createdAt,
+        user: expense.User,
+      }));
+
+      res.json(expensesWithUser);
+    } catch (error) {
+      console.error("Get all expenses error:", error);
+      res.status(500).json({ error: "Failed to fetch all expenses" });
+    }
+  }
+);
+
 // Get my expenses
 router.get("/my", authenticateToken, async (req, res) => {
   try {
@@ -305,12 +343,72 @@ router.get("/my", authenticateToken, async (req, res) => {
       orderBy: { createdAt: "desc" },
     });
 
-    res.json(expenses);
+    // Transform data for frontend compatibility
+    const expensesWithCreatedAt = expenses.map((expense) => ({
+      ...expense,
+      created_at: expense.createdAt,
+    }));
+
+    res.json(expensesWithCreatedAt);
   } catch (error) {
     console.error("Get my expenses error:", error);
     res.status(500).json({ error: "Failed to fetch expenses" });
   }
 });
+
+// Get team expenses (for managers)
+router.get(
+  "/team",
+  authenticateToken,
+  authorizeRoles("manager", "admin"),
+  async (req, res) => {
+    try {
+      let expenses;
+
+      if (req.user.role === "admin") {
+        // Admin can see all expenses
+        expenses = await prisma.expense.findMany({
+          include: {
+            User: {
+              select: { id: true, name: true, email: true, role: true },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+        });
+      } else {
+        // Manager can see their team's expenses
+        const teamMembers = await prisma.employeeManager.findMany({
+          where: { managerId: req.user.id },
+          select: { employeeId: true },
+        });
+
+        const teamMemberIds = teamMembers.map((tm) => tm.employeeId);
+
+        expenses = await prisma.expense.findMany({
+          where: { userId: { in: teamMemberIds } },
+          include: {
+            User: {
+              select: { id: true, name: true, email: true, role: true },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+        });
+      }
+
+      // Transform data for frontend compatibility
+      const expensesWithUser = expenses.map((expense) => ({
+        ...expense,
+        created_at: expense.createdAt,
+        user: expense.User,
+      }));
+
+      res.json(expensesWithUser);
+    } catch (error) {
+      console.error("Get team expenses error:", error);
+      res.status(500).json({ error: "Failed to fetch team expenses" });
+    }
+  }
+);
 
 // Get pending approvals (for managers/approvers)
 router.get("/pending", authenticateToken, async (req, res) => {
@@ -734,5 +832,43 @@ router.delete("/:id", authenticateToken, async (req, res) => {
     res.status(500).json({ error: "Failed to delete expense" });
   }
 });
+
+// Update expense status (Admin only)
+router.put(
+  "/:id/status",
+  authenticateToken,
+  authorizeRoles("admin"),
+  async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { status } = req.body;
+
+      if (!["pending", "approved", "rejected", "draft"].includes(status)) {
+        return res.status(400).json({ error: "Invalid status" });
+      }
+
+      const expense = await prisma.expense.findUnique({
+        where: { id: Number(id) },
+      });
+
+      if (!expense) {
+        return res.status(404).json({ error: "Expense not found" });
+      }
+
+      const updatedExpense = await prisma.expense.update({
+        where: { id: Number(id) },
+        data: { status },
+      });
+
+      res.json({
+        message: "Expense status updated successfully",
+        expense: updatedExpense,
+      });
+    } catch (error) {
+      console.error("Update expense status error:", error);
+      res.status(500).json({ error: "Failed to update expense status" });
+    }
+  }
+);
 
 module.exports = router;

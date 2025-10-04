@@ -2,9 +2,10 @@ import React from "react";
 import { Routes, Route, Link } from "react-router-dom";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
-import EmployeeDashboard from "./pages/EmployeeDashboard";
-import ManagerDashboard from "./pages/ManagerDashboard";
-import AdminDashboard from "./pages/AdminDashboard";
+import EmployeeDashboard from "./pages/NewEmployeeDashboard";
+import ManagerDashboard from "./pages/NewManagerDashboard";
+import AdminDashboard from "./pages/NewAdminDashboard";
+import Settings from "./pages/Settings";
 import { AuthProvider, useAuth } from "./services/auth.jsx";
 import { debugAuth } from "./services/debugAuth.js";
 
@@ -148,6 +149,15 @@ export default function App() {
             element={
               <ProtectedRoute roles={["admin"]}>
                 <AdminDashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/settings"
+            element={
+              <ProtectedRoute>
+                <Settings />
               </ProtectedRoute>
             }
           />

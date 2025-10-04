@@ -1,8 +1,53 @@
 import React, { useState, useEffect } from "react";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  LineChart,
+  Line,
+  Area,
+  AreaChart,
+} from "recharts";
+import {
+  DollarSign,
+  FileText,
+  Clock,
+  TrendingUp,
+  TrendingDown,
+  Plus,
+  Calendar,
+  User,
+  CreditCard,
+  Eye,
+  CheckCircle,
+  XCircle,
+  AlertCircle,
+} from "lucide-react";
 import api from "../services/api";
 import { useAuth } from "../services/auth.jsx";
 import AvatarDropdown from "../components/AvatarDropdown.jsx";
 import { Link } from "react-router-dom";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "../components/ui/card";
+import { Button } from "../components/ui/button";
+import {
+  formatCurrency,
+  getAvailableCurrencies,
+  convertCurrency,
+  convertAndSumExpenses,
+} from "../services/currency";
 
 export default function EmployeeDashboard() {
   const { user } = useAuth();
@@ -18,6 +63,7 @@ export default function EmployeeDashboard() {
   const [expenses, setExpenses] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [selectedCurrency, setSelectedCurrency] = useState("USD");
   const [stats, setStats] = useState({
     totalExpenses: 0,
     pendingApproval: 0,
@@ -32,6 +78,13 @@ export default function EmployeeDashboard() {
   useEffect(() => {
     fetchExpenses();
   }, []);
+
+  useEffect(() => {
+    // Recalculate stats when currency changes
+    if (expenses.length > 0) {
+      calculateStats(expenses);
+    }
+  }, [selectedCurrency]);
 
   const fetchExpenses = async () => {
     try {
@@ -49,22 +102,30 @@ export default function EmployeeDashboard() {
   const calculateStats = (expenseData = expenses) => {
     const now = new Date();
     const thisMonth = expenseData.filter((exp) => {
-      const expDate = new Date(exp.createdAt);
+      const expDate = new Date(exp.created_at || exp.createdAt);
       return (
         expDate.getMonth() === now.getMonth() &&
         expDate.getFullYear() === now.getFullYear()
       );
     });
 
+    // Calculate amounts with proper currency conversion
+    const approvedExpenses = expenseData.filter(
+      (exp) => exp.status === "approved"
+    );
+    const approvedAmount = convertAndSumExpenses(
+      approvedExpenses,
+      selectedCurrency
+    );
+    const thisMonthTotal = convertAndSumExpenses(thisMonth, selectedCurrency);
+
     setStats({
       totalExpenses: expenseData.length,
       pendingApproval: expenseData.filter(
         (exp) => exp.status === "pending" || exp.status === "in_progress"
       ).length,
-      approvedAmount: expenseData
-        .filter((exp) => exp.status === "approved")
-        .reduce((sum, exp) => sum + exp.amount, 0),
-      thisMonthTotal: thisMonth.reduce((sum, exp) => sum + exp.amount, 0),
+      approvedAmount: approvedAmount,
+      thisMonthTotal: thisMonthTotal,
     });
 
     // Calculate chart data
@@ -93,24 +154,34 @@ export default function EmployeeDashboard() {
     for (let i = 5; i >= 0; i--) {
       const targetDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const monthExpenses = expenseData.filter((exp) => {
-        const expDate = new Date(exp.createdAt);
+        const expDate = new Date(exp.created_at || exp.createdAt);
         return (
           expDate.getMonth() === targetDate.getMonth() &&
           expDate.getFullYear() === targetDate.getFullYear()
         );
       });
 
+      const monthlyAmount = convertAndSumExpenses(
+        monthExpenses,
+        selectedCurrency
+      );
       monthlyData.push({
         month: monthNames[targetDate.getMonth()],
-        amount: monthExpenses.reduce((sum, exp) => sum + exp.amount, 0),
+        amount: monthlyAmount,
       });
     }
 
-    // Calculate category data
+    // Calculate category data with currency conversion
     const categoryTotals = {};
     expenseData.forEach((exp) => {
       const category = exp.category || "Other";
-      categoryTotals[category] = (categoryTotals[category] || 0) + exp.amount;
+      const convertedAmount = convertCurrency(
+        exp.amount,
+        exp.currency || "USD",
+        selectedCurrency
+      );
+      categoryTotals[category] =
+        (categoryTotals[category] || 0) + convertedAmount;
     });
 
     const totalAmount = Object.values(categoryTotals).reduce(
@@ -273,7 +344,7 @@ export default function EmployeeDashboard() {
                 title="Approved Amount"
                 value={formatCurrency(stats.approvedAmount)}
                 subtitle="This year"
-                icon="✅"
+                icon="success"
                 color="green"
               />
               <StatCard
