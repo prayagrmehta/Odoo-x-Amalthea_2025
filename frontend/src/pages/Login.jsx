@@ -34,18 +34,43 @@ export default function Login() {
 
   const handleForgotPassword = async (e) => {
     e.preventDefault();
+
+    if (!forgotPasswordEmail.trim()) {
+      setForgotPasswordMessage("❌ Please enter your email address");
+      return;
+    }
+
+    // Basic email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(forgotPasswordEmail.trim())) {
+      setForgotPasswordMessage("❌ Please enter a valid email address");
+      return;
+    }
+
+    // Clear previous messages and show loading
+    setForgotPasswordMessage("🔄 Processing password reset...");
+
     try {
       const res = await api.post("/auth/forgot-password", {
-        email: forgotPasswordEmail,
+        email: forgotPasswordEmail.trim(),
       });
-      setForgotPasswordMessage(res.data.message);
+
+      // Handle both email-sent and fallback responses
       if (res.data.newPassword) {
-        setForgotPasswordMessage(`New password: ${res.data.newPassword}`);
+        // Fallback when email service fails
+        setForgotPasswordMessage(
+          `⚠️ ${res.data.message}\n\nYour new temporary password is: ${res.data.newPassword}\n\n🔐 Please copy this password and use it to log in. Change this password immediately after logging in for security.`
+        );
+      } else {
+        // Normal email-sent response
+        setForgotPasswordMessage(
+          `✅ ${res.data.message}\n\n📧 Please check your email inbox (and spam folder) for your new temporary password.\n\n⏰ The password reset link will expire in 24 hours.`
+        );
       }
     } catch (err) {
-      setForgotPasswordMessage(
-        err.response?.data?.error || "Failed to reset password"
-      );
+      const errorMessage =
+        err.response?.data?.error || "Failed to reset password";
+      setForgotPasswordMessage(`❌ ${errorMessage}`);
     }
   };
 
@@ -144,6 +169,7 @@ export default function Login() {
                 {forgotPasswordMessage && (
                   <div
                     className={`mb-4 p-3 rounded-md ${
+                      forgotPasswordMessage.includes("✅") ||
                       forgotPasswordMessage.includes("successfully") ||
                       forgotPasswordMessage.includes("New password")
                         ? "bg-green-50 border border-green-200"
@@ -151,7 +177,8 @@ export default function Login() {
                     }`}
                   >
                     <div
-                      className={`text-sm ${
+                      className={`text-sm whitespace-pre-line ${
+                        forgotPasswordMessage.includes("✅") ||
                         forgotPasswordMessage.includes("successfully") ||
                         forgotPasswordMessage.includes("New password")
                           ? "text-green-800"
@@ -160,6 +187,36 @@ export default function Login() {
                     >
                       {forgotPasswordMessage}
                     </div>
+                    {forgotPasswordMessage.includes("✅") && (
+                      <div className="mt-3 flex space-x-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const password = forgotPasswordMessage.match(
+                              /password is: ([A-Za-z0-9!@#$%]+)/
+                            )?.[1];
+                            if (password) {
+                              navigator.clipboard.writeText(password);
+                              alert("Password copied to clipboard!");
+                            }
+                          }}
+                          className="text-xs bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700"
+                        >
+                          Copy Password
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowForgotPassword(false);
+                            setForgotPasswordMessage("");
+                            setForgotPasswordEmail("");
+                          }}
+                          className="text-xs bg-blue-600 text-white px-3 py-1 rounded hover:bg-blue-700"
+                        >
+                          Back to Login
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
 

@@ -50,45 +50,118 @@ const extractReceiptData = (text) => {
     date: null,
     merchant: null,
     description: null,
+    currency: null,
   };
 
-  // Extract amount (look for currency symbols and numbers)
-  const amountRegex =
-    /(?:USD|INR|EUR|GBP|\$|₹|€|£)\s*(\d+(?:[.,]\d{2})?)|(\d+(?:[.,]\d{2}))\s*(?:USD|INR|EUR|GBP|\$|₹|€|£)/gi;
-  const amountMatch = text.match(amountRegex);
-  if (amountMatch && amountMatch.length > 0) {
-    // Extract just the number
-    const numberMatch = amountMatch[0].match(/\d+(?:[.,]\d{2})?/);
-    if (numberMatch) {
-      data.amount = parseFloat(numberMatch[0].replace(",", "."));
+  console.log("OCR Text:", text); // Debug log
+
+  // Extract amount and currency (improved pattern)
+  const amountPatterns = [
+    // Currency symbol followed by amount
+    /[\$₹€£¥]\s*(\d+(?:[.,]\d{1,3})*(?:[.,]\d{2})?)/g,
+    // Amount followed by currency code
+    /(\d+(?:[.,]\d{1,3})*(?:[.,]\d{2})?)\s*(?:USD|INR|EUR|GBP|JPY|CAD|AUD)/gi,
+    // Common words followed by amount
+    /(?:total|amount|sum|pay|due)[:\s]*[\$₹€£¥]?\s*(\d+(?:[.,]\d{1,3})*(?:[.,]\d{2})?)/gi,
+    // Just numbers with decimal (as fallback)
+    /(\d+\.\d{2})/g
+  ];
+
+  for (const pattern of amountPatterns) {
+    const matches = text.match(pattern);
+    if (matches && matches.length > 0) {
+      const numberMatch = matches[0].match(/(\d+(?:[.,]\d{1,3})*(?:[.,]\d{2})?)/);
+      if (numberMatch) {
+        data.amount = parseFloat(numberMatch[1].replace(/,/g, ""));
+        
+        // Extract currency
+        if (matches[0].includes('$') || matches[0].includes('USD')) data.currency = 'USD';
+        else if (matches[0].includes('₹') || matches[0].includes('INR')) data.currency = 'INR';
+        else if (matches[0].includes('€') || matches[0].includes('EUR')) data.currency = 'EUR';
+        else if (matches[0].includes('£') || matches[0].includes('GBP')) data.currency = 'GBP';
+        else if (matches[0].includes('¥') || matches[0].includes('JPY')) data.currency = 'JPY';
+        else if (matches[0].includes('CAD')) data.currency = 'CAD';
+        else if (matches[0].includes('AUD')) data.currency = 'AUD';
+        else data.currency = 'USD'; // Default
+        
+        break;
+      }
     }
   }
 
-  // Extract date (various formats)
-  const dateRegex =
-    /(\d{1,2}[-/]\d{1,2}[-/]\d{2,4})|(\d{4}[-/]\d{1,2}[-/]\d{1,2})|(\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{2,4})/gi;
-  const dateMatch = text.match(dateRegex);
-  if (dateMatch && dateMatch.length > 0) {
-    data.date = dateMatch[0];
+  // Extract date (improved patterns)
+  const datePatterns = [
+    // DD/MM/YYYY or MM/DD/YYYY
+    /(\d{1,2}[-/]\d{1,2}[-/]\d{2,4})/g,
+    // YYYY-MM-DD
+    /(\d{4}[-/]\d{1,2}[-/]\d{1,2})/g,
+    // Month DD, YYYY
+    /(\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{2,4})/gi,
+    // DD Month YYYY
+    /((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+\d{2,4})/gi
+  ];
+
+  for (const pattern of datePatterns) {
+    const dateMatch = text.match(pattern);
+    if (dateMatch && dateMatch.length > 0) {
+      data.date = dateMatch[0];
+      break;
+    }
   }
 
-  // Extract merchant (usually first line or after "merchant" keyword)
-  const lines = text.split("\n").filter((line) => line.trim().length > 0);
-  if (lines.length > 0) {
-    data.merchant = lines[0].trim();
+  // Extract merchant (improved logic)
+  const lines = text.split("\n").filter((line) => line.trim().length > 2);
+  
+  // Look for common merchant indicators
+  const merchantPatterns = [
+    /merchant[:\s]+([^\n]+)/gi,
+    /store[:\s]+([^\n]+)/gi,
+    /business[:\s]+([^\n]+)/gi,
+    /company[:\s]+([^\n]+)/gi
+  ];
+
+  for (const pattern of merchantPatterns) {
+    const merchantMatch = text.match(pattern);
+    if (merchantMatch && merchantMatch.length > 0) {
+      data.merchant = merchantMatch[0].replace(/(?:merchant|store|business|company)[:\s]+/gi, "").trim();
+      break;
+    }
   }
 
-  // Look for merchant keyword
-  const merchantRegex = /merchant[:\s]+([^\n]+)/gi;
-  const merchantMatch = text.match(merchantRegex);
-  if (merchantMatch && merchantMatch.length > 0) {
-    data.merchant = merchantMatch[0].replace(/merchant[:\s]+/gi, "").trim();
+  // If no merchant pattern found, use first meaningful line
+  if (!data.merchant && lines.length > 0) {
+    // Skip lines that are just numbers, dates, or very short
+    for (const line of lines) {
+      const cleanLine = line.trim();
+      if (cleanLine.length > 3 && 
+          !cleanLine.match(/^\d+$/) && 
+          !cleanLine.match(/^\d{1,2}[-/]\d{1,2}[-/]\d{2,4}$/) &&
+          !cleanLine.match(/^[\$₹€£¥]\d/) &&
+          !cleanLine.toLowerCase().includes('receipt') &&
+          !cleanLine.toLowerCase().includes('transaction')) {
+        data.merchant = cleanLine;
+        break;
+      }
+    }
   }
 
-  // Description (combine relevant lines)
-  const descriptionLines = lines.slice(1, Math.min(4, lines.length));
-  data.description = descriptionLines.join(" ").trim();
+  // Extract description (combine relevant lines, skip amount and merchant lines)
+  const descriptionLines = lines
+    .filter(line => {
+      const l = line.trim().toLowerCase();
+      return l.length > 3 && 
+             l !== data.merchant?.toLowerCase() &&
+             !l.match(/^[\$₹€£¥]\d/) &&
+             !l.match(/^\d+[-/]\d+[-/]\d+/) &&
+             !l.includes('total') &&
+             !l.includes('amount') &&
+             !l.includes('tax');
+    })
+    .slice(0, 3); // Take first 3 relevant lines
 
+  data.description = descriptionLines.join(" ").trim() || "Receipt expense";
+
+  console.log("Extracted data:", data); // Debug log
   return data;
 };
 

@@ -5,6 +5,51 @@ const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 
 const router = express.Router();
 
+// Get all users (Admin only) - with /all alias
+router.get(
+  "/all",
+  authenticateToken,
+  authorizeRoles("admin"),
+  async (req, res) => {
+    try {
+      const users = await prisma.user.findMany({
+        where: { companyId: req.user.company_id },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          companyId: true,
+          createdAt: true,
+          company: {
+            select: { id: true, name: true },
+          },
+          managedBy: {
+            include: {
+              Manager: {
+                select: { id: true, name: true, email: true },
+              },
+            },
+          },
+        },
+      });
+
+      // Transform data to include manager_id for frontend compatibility
+      const usersWithManagerId = users.map((user) => ({
+        ...user,
+        created_at: user.createdAt,
+        manager_id: user.managedBy[0]?.Manager?.id || null,
+        manager: user.managedBy[0]?.Manager || null,
+      }));
+
+      res.json(usersWithManagerId);
+    } catch (error) {
+      console.error("Get all users error:", error);
+      res.status(500).json({ error: "Failed to fetch users" });
+    }
+  }
+);
+
 // Get all users (Admin only)
 router.get(
   "/",

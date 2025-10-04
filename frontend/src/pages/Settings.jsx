@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useAuth } from "../services/auth.jsx";
+import api from "../services/api";
 
 export default function Settings() {
   const { user } = useAuth();
@@ -117,6 +118,9 @@ export default function Settings() {
             </div>
           </div>
 
+          {/* Password Change */}
+          <PasswordChangeSection />
+
           {/* Preferences */}
           <div className="card-odoo">
             <div className="card-header">
@@ -222,44 +226,6 @@ export default function Settings() {
             </div>
           </div>
 
-          {/* Security */}
-          <div className="card-odoo">
-            <div className="card-header">
-              <h3 className="text-lg font-semibold text-gray-900">Security</h3>
-            </div>
-            <div className="card-body">
-              <div className="form-odoo">
-                <div className="form-group">
-                  <label className="form-label">Current Password</label>
-                  <input
-                    type="password"
-                    className="form-control"
-                    placeholder="Enter current password"
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">New Password</label>
-                  <input
-                    type="password"
-                    className="form-control"
-                    placeholder="Enter new password"
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Confirm New Password</label>
-                  <input
-                    type="password"
-                    className="form-control"
-                    placeholder="Confirm new password"
-                  />
-                </div>
-                <button className="btn-odoo btn-primary">
-                  Update Password
-                </button>
-              </div>
-            </div>
-          </div>
-
           {/* Data & Privacy */}
           <div className="card-odoo">
             <div className="card-header">
@@ -319,6 +285,165 @@ export default function Settings() {
             </div>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// Password Change Component
+function PasswordChangeSection() {
+  const [passwords, setPasswords] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handlePasswordChange = (field, value) => {
+    setPasswords((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
+    // Clear message when user starts typing
+    if (message) setMessage("");
+  };
+
+  const validatePasswords = () => {
+    if (!passwords.currentPassword.trim()) {
+      setMessage("Current password is required");
+      return false;
+    }
+    if (!passwords.newPassword.trim()) {
+      setMessage("New password is required");
+      return false;
+    }
+    if (passwords.newPassword.length < 6) {
+      setMessage("New password must be at least 6 characters long");
+      return false;
+    }
+    if (passwords.newPassword !== passwords.confirmPassword) {
+      setMessage("New passwords do not match");
+      return false;
+    }
+    if (passwords.currentPassword === passwords.newPassword) {
+      setMessage("New password must be different from current password");
+      return false;
+    }
+    return true;
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!validatePasswords()) return;
+
+    setLoading(true);
+    try {
+      await api.post("/auth/change-password", {
+        currentPassword: passwords.currentPassword,
+        newPassword: passwords.newPassword,
+      });
+
+      setMessage("Password changed successfully!");
+      setPasswords({
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
+    } catch (error) {
+      const errorMessage =
+        error.response?.data?.error || "Failed to change password";
+      setMessage(`Error: ${errorMessage}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="card-odoo">
+      <div className="card-header">
+        <h3 className="text-lg font-semibold text-gray-900">Change Password</h3>
+        <p className="text-sm text-gray-600 mt-1">
+          Update your password for better security
+        </p>
+      </div>
+      <div className="card-body">
+        {message && (
+          <div
+            className={`mb-4 p-3 rounded-md ${
+              message.includes("successfully")
+                ? "bg-green-50 border border-green-200"
+                : "bg-red-50 border border-red-200"
+            }`}
+          >
+            <div
+              className={`text-sm ${
+                message.includes("successfully")
+                  ? "text-green-800"
+                  : "text-red-800"
+              }`}
+            >
+              {message}
+            </div>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="form-odoo">
+          <div className="form-group">
+            <label className="form-label">Current Password</label>
+            <input
+              type="password"
+              className="form-control"
+              placeholder="Enter your current password"
+              value={passwords.currentPassword}
+              onChange={(e) =>
+                handlePasswordChange("currentPassword", e.target.value)
+              }
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">New Password</label>
+            <input
+              type="password"
+              className="form-control"
+              placeholder="Enter your new password"
+              value={passwords.newPassword}
+              onChange={(e) =>
+                handlePasswordChange("newPassword", e.target.value)
+              }
+              required
+            />
+            <div className="text-xs text-gray-500 mt-1">
+              Password must be at least 6 characters long
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Confirm New Password</label>
+            <input
+              type="password"
+              className="form-control"
+              placeholder="Confirm your new password"
+              value={passwords.confirmPassword}
+              onChange={(e) =>
+                handlePasswordChange("confirmPassword", e.target.value)
+              }
+              required
+            />
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={loading}
+              className="btn-odoo btn-primary"
+            >
+              {loading ? "Changing..." : "Change Password"}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

@@ -110,6 +110,93 @@ const run = async () => {
 
     console.log("Approval rules created");
 
+    // Create sample expenses with different currencies
+    const expenses = [
+      {
+        userId: emp1.id,
+        amount: 150.0,
+        currency: "USD",
+        description: "Hotel accommodation in New York",
+        merchant: "Hilton Hotel",
+        category: "Accommodation",
+        status: "approved",
+      },
+      {
+        userId: emp1.id,
+        amount: 2500.0,
+        currency: "INR",
+        description: "Flight tickets to Mumbai",
+        merchant: "Air India",
+        category: "Travel",
+        status: "pending",
+      },
+      {
+        userId: emp2.id,
+        amount: 75.5,
+        currency: "EUR",
+        description: "Business lunch in Paris",
+        merchant: "Le Petit Restaurant",
+        category: "Meals",
+        status: "approved",
+      },
+      {
+        userId: emp2.id,
+        amount: 120.0,
+        currency: "GBP",
+        description: "Taxi from London airport",
+        merchant: "London Taxis",
+        category: "Transportation",
+        status: "approved",
+      },
+      {
+        userId: emp1.id,
+        amount: 15000.0,
+        currency: "JPY",
+        description: "Conference registration in Tokyo",
+        merchant: "Tokyo Convention Center",
+        category: "Training",
+        status: "pending",
+      },
+      {
+        userId: emp2.id,
+        amount: 250.0,
+        currency: "CAD",
+        description: "Office supplies in Toronto",
+        merchant: "Staples Canada",
+        category: "Office Supplies",
+        status: "approved",
+      },
+      {
+        userId: emp1.id,
+        amount: 180.75,
+        currency: "AUD",
+        description: "Client dinner in Sydney",
+        merchant: "Harbor View Restaurant",
+        category: "Meals",
+        status: "approved",
+      },
+      {
+        userId: emp2.id,
+        amount: 95.0,
+        currency: "USD",
+        description: "Software subscription",
+        merchant: "Adobe Creative Suite",
+        category: "Software",
+        status: "pending",
+      },
+    ];
+
+    for (const expenseData of expenses) {
+      await prisma.expense.create({
+        data: {
+          ...expenseData,
+          date: new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000), // Random date within last 30 days
+        },
+      });
+    }
+
+    console.log("Sample multi-currency expenses created");
+
     console.log("✅ Seeding completed");
     await prisma.$disconnect();
     process.exit(0);
