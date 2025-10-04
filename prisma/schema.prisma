@@ -16,6 +16,7 @@ enum Role {
 }
 
 enum ExpenseStatus {
+    draft
     pending
     in_progress
     approved
@@ -80,7 +81,7 @@ model Expense {
     description String?
     merchant    String?
     date        DateTime?
-    status      ExpenseStatus @default(pending)
+    status      ExpenseStatus @default(draft)
     receiptPath String?
     approvals   Approval[]
     User        User          @relation(fields: [userId], references: [id])
