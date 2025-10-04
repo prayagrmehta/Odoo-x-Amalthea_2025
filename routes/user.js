@@ -58,17 +58,15 @@ router.post(
         },
       });
 
-      res
-        .status(201)
-        .json({
-          message: "User created successfully",
-          user: {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            role: user.role,
-          },
-        });
+      res.status(201).json({
+        message: "User created successfully",
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+        },
+      });
     } catch (error) {
       console.error("Create user error:", error);
       res.status(500).json({ error: "Failed to create user" });
@@ -190,12 +188,10 @@ router.post(
           managerId: Number(manager_id),
         },
       });
-      res
-        .status(201)
-        .json({
-          message: "Manager-Employee relationship created",
-          relationship,
-        });
+      res.status(201).json({
+        message: "Manager-Employee relationship created",
+        relationship,
+      });
     } catch (error) {
       console.error("Create relationship error:", error);
       res.status(500).json({ error: "Failed to create relationship" });

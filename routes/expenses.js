@@ -230,35 +230,56 @@ router.put("/:id/approve", authenticateToken, async (req, res) => {
       data: { status: "approved", comments, actionDate: new Date() },
     });
 
+    // Get all approvals for the current step
     const currentStepApprovals = await prisma.approval.findMany({
       where: { expenseId: Number(id), stepNo: approval.stepNo },
     });
-    const allApproved = currentStepApprovals.every(
-      (a) => a.status === "approved"
+
+    // Check if all approvals in current step are completed
+    const allCurrentStepApproved = currentStepApprovals.every((a) =>
+      a.id === approval.id ? true : a.status === "approved"
     );
-    const anyRejected = currentStepApprovals.some(
+    const anyCurrentStepRejected = currentStepApprovals.some(
       (a) => a.status === "rejected"
     );
 
-    if (anyRejected) {
+    if (anyCurrentStepRejected) {
+      // If any approval in current step is rejected, reject the entire expense
       await prisma.expense.update({
         where: { id: Number(id) },
         data: { status: "rejected" },
       });
-    } else if (allApproved) {
+    } else if (allCurrentStepApproved) {
+      // Check if there are pending approvals in next steps
       const nextStepApprovals = await prisma.approval.findMany({
-        where: { expenseId: Number(id), stepNo: approval.stepNo + 1 },
+        where: {
+          expenseId: Number(id),
+          stepNo: { gt: approval.stepNo },
+          status: "pending",
+        },
       });
-      if (nextStepApprovals.length === 0)
+
+      // Also check if there are any pending approvals at all for this expense
+      const allPendingApprovals = await prisma.approval.findMany({
+        where: {
+          expenseId: Number(id),
+          status: "pending",
+        },
+      });
+
+      if (nextStepApprovals.length === 0 && allPendingApprovals.length === 0) {
+        // No more pending approvals anywhere, approve the expense
         await prisma.expense.update({
           where: { id: Number(id) },
           data: { status: "approved" },
         });
-      else
+      } else {
+        // More approvals pending, keep in progress
         await prisma.expense.update({
           where: { id: Number(id) },
           data: { status: "in_progress" },
         });
+      }
     }
 
     res.json({ message: "Expense approved successfully", approval });
