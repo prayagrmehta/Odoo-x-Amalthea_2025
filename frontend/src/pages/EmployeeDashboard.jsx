@@ -132,9 +132,9 @@ export default function EmployeeDashboard() {
     });
   };
 
-  const submitExpense = async (e) => {
+  const submitExpense = async (e, action = "draft") => {
     e.preventDefault();
-    const isSubmit = e.target.name === "submit";
+    const isSubmit = action === "submit";
     try {
       await api.post("/expenses", {
         amount: parseFloat(amount),
@@ -715,15 +715,15 @@ export default function EmployeeDashboard() {
                       Cancel
                     </button>
                     <button
-                      type="submit"
-                      name="draft"
+                      type="button"
+                      onClick={(e) => submitExpense(e, "draft")}
                       className="btn-odoo btn-secondary"
                     >
                       Save Draft
                     </button>
                     <button
-                      type="submit"
-                      name="submit"
+                      type="button"
+                      onClick={(e) => submitExpense(e, "submit")}
                       className="btn-odoo btn-primary"
                     >
                       Submit for Approval
