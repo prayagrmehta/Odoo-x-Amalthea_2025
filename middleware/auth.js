@@ -1,5 +1,5 @@
 const jwt = require("jsonwebtoken");
-const { User } = require("../models");
+const prisma = require("../prisma/client");
 
 // Verify JWT Token
 const authenticateToken = async (req, res, next) => {
@@ -12,13 +12,22 @@ const authenticateToken = async (req, res, next) => {
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findByPk(decoded.userId);
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.userId },
+    });
 
     if (!user) {
       return res.status(404).json({ error: "User not found" });
     }
 
-    req.user = user;
+    // attach minimal user object
+    req.user = {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      company_id: user.companyId,
+    };
     next();
   } catch (error) {
     return res.status(403).json({ error: "Invalid or expired token" });

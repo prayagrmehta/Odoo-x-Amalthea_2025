@@ -1,33 +1,26 @@
 const express = require("express");
-const {
-  Expense,
-  Approval,
-  User,
-  EmployeeManager,
-  ApprovalRule,
-} = require("../models");
+const prisma = require("../prisma/client");
 const { authenticateToken, authorizeRoles } = require("../middleware/auth");
-const { Op } = require("sequelize");
 
 const router = express.Router();
 
 // Helper function to create approval workflow
 const createApprovalWorkflow = async (expense, userId, companyId) => {
   // Get approval rules for the company
-  const rules = await ApprovalRule.findAll({
+  const rules = await prisma.approvalRule.findMany({
     where: {
-      company_id: companyId,
-      [Op.or]: [
-        { amount_threshold: { [Op.lte]: expense.amount } },
-        { amount_threshold: null },
+      companyId: companyId,
+      OR: [
+        { amountThreshold: { lte: expense.amount } },
+        { amountThreshold: null },
       ],
     },
-    order: [["amount_threshold", "DESC"]],
+    orderBy: { amountThreshold: "desc" },
   });
 
   // Get employee's manager
-  const managerRelation = await EmployeeManager.findOne({
-    where: { employee_id: userId },
+  const managerRelation = await prisma.employeeManager.findFirst({
+    where: { employeeId: userId },
   });
 
   let approvals = [];
@@ -40,18 +33,14 @@ const createApprovalWorkflow = async (expense, userId, companyId) => {
       const roles = JSON.parse(rule.step_order);
 
       for (let i = 0; i < roles.length; i++) {
-        const approvers = await User.findAll({
-          where: {
-            company_id: companyId,
-            role: roles[i],
-          },
+        const approvers = await prisma.user.findMany({
+          where: { companyId: companyId, role: roles[i] },
         });
-
         for (const approver of approvers) {
           approvals.push({
-            expense_id: expense.id,
-            approver_id: approver.id,
-            step_no: i + 1,
+            expenseId: expense.id,
+            approverId: approver.id,
+            stepNo: i + 1,
             status: "pending",
           });
         }
@@ -59,28 +48,26 @@ const createApprovalWorkflow = async (expense, userId, companyId) => {
     } else if (rule.rule_type === "specific_approver" && rule.approver_id) {
       // Specific approver (e.g., CFO)
       approvals.push({
-        expense_id: expense.id,
-        approver_id: rule.approver_id,
-        step_no: 1,
+        expenseId: expense.id,
+        approverId: rule.approverId,
+        stepNo: 1,
         status: "pending",
       });
     } else if (rule.rule_type === "percentage") {
       // Percentage-based: Get all managers
-      const managers = await User.findAll({
+      const managers = await prisma.user.findMany({
         where: {
-          company_id: companyId,
-          role: { [Op.in]: ["manager", "finance", "director"] },
+          companyId: companyId,
+          role: { in: ["manager", "finance", "director"] },
         },
       });
-
-      for (const manager of managers) {
+      for (const manager of managers)
         approvals.push({
-          expense_id: expense.id,
-          approver_id: manager.id,
-          step_no: 1,
+          expenseId: expense.id,
+          approverId: manager.id,
+          stepNo: 1,
           status: "pending",
         });
-      }
     }
   } else if (managerRelation) {
     // Default: Direct manager approval
@@ -93,39 +80,51 @@ const createApprovalWorkflow = async (expense, userId, companyId) => {
   }
 
   if (approvals.length > 0) {
-    await Approval.bulkCreate(approvals);
+    await prisma.approval.createMany({ data: approvals });
   }
 };
 
 // Submit expense
 router.post("/", authenticateToken, async (req, res) => {
   try {
-    const { amount, currency, description, merchant, category, paid_by, remarks, date, receipt_path, submit } =
-      req.body;
-
-    const expense = await Expense.create({
-      user_id: req.user.id,
+    const {
       amount,
-      currency: currency || "USD",
+      currency,
       description,
       merchant,
       category,
       paid_by,
       remarks,
-      date: date || new Date(),
+      date,
       receipt_path,
-      status: submit ? "pending" : "draft",
+      submit,
+    } = req.body;
+
+    const expense = await prisma.expense.create({
+      data: {
+        user: { connect: { id: req.user.id } },
+        amount,
+        currency: currency || "USD",
+        description,
+        merchant,
+        receiptPath: receipt_path,
+        date: date ? new Date(date) : new Date(),
+        status: submit ? "pending" : "draft",
+      },
     });
 
-    // Create approval workflow only if submitted
     if (submit) {
       await createApprovalWorkflow(expense, req.user.id, req.user.company_id);
     }
 
-    res.status(201).json({
-      message: submit ? "Expense submitted successfully" : "Expense saved as draft",
-      expense,
-    });
+    res
+      .status(201)
+      .json({
+        message: submit
+          ? "Expense submitted successfully"
+          : "Expense saved as draft",
+        expense,
+      });
   } catch (error) {
     console.error("Submit expense error:", error);
     res.status(500).json({ error: "Failed to submit expense" });
@@ -136,30 +135,18 @@ router.post("/", authenticateToken, async (req, res) => {
 router.put("/:id/submit", authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
-    
-    const expense = await Expense.findOne({
-      where: {
-        id,
-        user_id: req.user.id,
-        status: "draft",
-      },
+    const expense = await prisma.expense.findFirst({
+      where: { id: Number(id), userId: req.user.id, status: "draft" },
     });
-
-    if (!expense) {
+    if (!expense)
       return res.status(404).json({ error: "Draft expense not found" });
-    }
 
-    // Update status to pending
-    expense.status = "pending";
-    await expense.save();
-
-    // Create approval workflow
-    await createApprovalWorkflow(expense, req.user.id, req.user.company_id);
-
-    res.json({
-      message: "Expense submitted successfully",
-      expense,
+    const updated = await prisma.expense.update({
+      where: { id: Number(id) },
+      data: { status: "pending" },
     });
+    await createApprovalWorkflow(updated, req.user.id, req.user.company_id);
+    res.json({ message: "Expense submitted successfully", expense: updated });
   } catch (error) {
     console.error("Submit draft expense error:", error);
     res.status(500).json({ error: "Failed to submit expense" });
@@ -169,21 +156,18 @@ router.put("/:id/submit", authenticateToken, async (req, res) => {
 // Get my expenses
 router.get("/my", authenticateToken, async (req, res) => {
   try {
-    const expenses = await Expense.findAll({
-      where: { user_id: req.user.id },
-      include: [
-        {
-          model: Approval,
-          include: [
-            {
-              model: User,
-              as: "Approver",
-              attributes: ["id", "name", "email", "role"],
+    const expenses = await prisma.expense.findMany({
+      where: { userId: req.user.id },
+      include: {
+        approvals: {
+          include: {
+            Approver: {
+              select: { id: true, name: true, email: true, role: true },
             },
-          ],
+          },
         },
-      ],
-      order: [["createdAt", "DESC"]],
+      },
+      orderBy: { createdAt: "desc" },
     });
 
     res.json(expenses);
@@ -196,25 +180,15 @@ router.get("/my", authenticateToken, async (req, res) => {
 // Get pending approvals (for managers/approvers)
 router.get("/pending", authenticateToken, async (req, res) => {
   try {
-    const approvals = await Approval.findAll({
-      where: {
-        approver_id: req.user.id,
-        status: "pending",
-      },
-      include: [
-        {
-          model: Expense,
-          include: [
-            {
-              model: User,
-              attributes: ["id", "name", "email"],
-            },
-          ],
+    const approvals = await prisma.approval.findMany({
+      where: { approverId: req.user.id, status: "pending" },
+      include: {
+        Expense: {
+          include: { User: { select: { id: true, name: true, email: true } } },
         },
-      ],
-      order: [["createdAt", "DESC"]],
+      },
+      orderBy: { createdAt: "desc" },
     });
-
     res.json(approvals);
   } catch (error) {
     console.error("Get pending approvals error:", error);
@@ -227,36 +201,27 @@ router.put("/:id/approve", authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
     const { comments } = req.body;
-
-    const approval = await Approval.findOne({
+    const approval = await prisma.approval.findFirst({
       where: {
-        expense_id: id,
-        approver_id: req.user.id,
+        expenseId: Number(id),
+        approverId: req.user.id,
         status: "pending",
       },
-      include: [{ model: Expense }],
+      include: { Expense: true },
     });
-
-    if (!approval) {
+    if (!approval)
       return res
         .status(404)
         .json({ error: "Approval not found or already processed" });
-    }
 
-    // Update approval
-    approval.status = "approved";
-    approval.comments = comments;
-    approval.action_date = new Date();
-    await approval.save();
-
-    // Check if all approvals in current step are done
-    const currentStepApprovals = await Approval.findAll({
-      where: {
-        expense_id: id,
-        step_no: approval.step_no,
-      },
+    await prisma.approval.update({
+      where: { id: approval.id },
+      data: { status: "approved", comments, actionDate: new Date() },
     });
 
+    const currentStepApprovals = await prisma.approval.findMany({
+      where: { expenseId: Number(id), stepNo: approval.stepNo },
+    });
     const allApproved = currentStepApprovals.every(
       (a) => a.status === "approved"
     );
@@ -265,29 +230,27 @@ router.put("/:id/approve", authenticateToken, async (req, res) => {
     );
 
     if (anyRejected) {
-      await Expense.update({ status: "rejected" }, { where: { id } });
-    } else if (allApproved) {
-      // Check if there are more steps
-      const nextStepApprovals = await Approval.findAll({
-        where: {
-          expense_id: id,
-          step_no: approval.step_no + 1,
-        },
+      await prisma.expense.update({
+        where: { id: Number(id) },
+        data: { status: "rejected" },
       });
-
-      if (nextStepApprovals.length === 0) {
-        // No more steps, fully approved
-        await Expense.update({ status: "approved" }, { where: { id } });
-      } else {
-        // More steps pending
-        await Expense.update({ status: "in_progress" }, { where: { id } });
-      }
+    } else if (allApproved) {
+      const nextStepApprovals = await prisma.approval.findMany({
+        where: { expenseId: Number(id), stepNo: approval.stepNo + 1 },
+      });
+      if (nextStepApprovals.length === 0)
+        await prisma.expense.update({
+          where: { id: Number(id) },
+          data: { status: "approved" },
+        });
+      else
+        await prisma.expense.update({
+          where: { id: Number(id) },
+          data: { status: "in_progress" },
+        });
     }
 
-    res.json({
-      message: "Expense approved successfully",
-      approval,
-    });
+    res.json({ message: "Expense approved successfully", approval });
   } catch (error) {
     console.error("Approve expense error:", error);
     res.status(500).json({ error: "Failed to approve expense" });
@@ -299,34 +262,32 @@ router.put("/:id/reject", authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
     const { comments } = req.body;
-
-    const approval = await Approval.findOne({
+    const approval = await prisma.approval.findFirst({
       where: {
-        expense_id: id,
-        approver_id: req.user.id,
+        expenseId: Number(id),
+        approverId: req.user.id,
         status: "pending",
       },
     });
-
-    if (!approval) {
+    if (!approval)
       return res
         .status(404)
         .json({ error: "Approval not found or already processed" });
-    }
 
-    // Update approval
-    approval.status = "rejected";
-    approval.comments = comments || "Rejected";
-    approval.action_date = new Date();
-    await approval.save();
-
-    // Update expense status
-    await Expense.update({ status: "rejected" }, { where: { id } });
-
-    res.json({
-      message: "Expense rejected successfully",
-      approval,
+    await prisma.approval.update({
+      where: { id: approval.id },
+      data: {
+        status: "rejected",
+        comments: comments || "Rejected",
+        actionDate: new Date(),
+      },
     });
+    await prisma.expense.update({
+      where: { id: Number(id) },
+      data: { status: "rejected" },
+    });
+
+    res.json({ message: "Expense rejected successfully", approval });
   } catch (error) {
     console.error("Reject expense error:", error);
     res.status(500).json({ error: "Failed to reject expense" });
@@ -340,26 +301,17 @@ router.get(
   authorizeRoles("admin"),
   async (req, res) => {
     try {
-      const expenses = await Expense.findAll({
-        include: [
-          {
-            model: User,
-            attributes: ["id", "name", "email", "role"],
+      const expenses = await prisma.expense.findMany({
+        include: {
+          User: { select: { id: true, name: true, email: true, role: true } },
+          approvals: {
+            include: {
+              Approver: { select: { id: true, name: true, role: true } },
+            },
           },
-          {
-            model: Approval,
-            include: [
-              {
-                model: User,
-                as: "Approver",
-                attributes: ["id", "name", "role"],
-              },
-            ],
-          },
-        ],
-        order: [["createdAt", "DESC"]],
+        },
+        orderBy: { createdAt: "desc" },
       });
-
       res.json(expenses);
     } catch (error) {
       console.error("Get all expenses error:", error);
@@ -372,30 +324,19 @@ router.get(
 router.get("/:id/approval-history", authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
-    
-    const expense = await Expense.findOne({
-      where: { 
-        id,
-        user_id: req.user.id // Only allow users to see their own expense history
-      },
+    const expense = await prisma.expense.findUnique({
+      where: { id: Number(id) },
     });
-
-    if (!expense) {
+    if (!expense || expense.userId !== req.user.id)
       return res.status(404).json({ error: "Expense not found" });
-    }
 
-    const approvals = await Approval.findAll({
-      where: { expense_id: id },
-      include: [
-        {
-          model: User,
-          as: "Approver",
-          attributes: ["id", "name", "email", "role"],
-        },
-      ],
-      order: [["action_date", "DESC"], ["createdAt", "DESC"]],
+    const approvals = await prisma.approval.findMany({
+      where: { expenseId: Number(id) },
+      include: {
+        Approver: { select: { id: true, name: true, email: true, role: true } },
+      },
+      orderBy: [{ actionDate: "desc" }, { createdAt: "desc" }],
     });
-
     res.json(approvals);
   } catch (error) {
     console.error("Get approval history error:", error);

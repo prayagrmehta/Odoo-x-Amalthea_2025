@@ -1,0 +1,116 @@
+generator client {
+    provider = "prisma-client-js"
+}
+
+datasource db {
+    provider = "mysql"
+    url      = env("DATABASE_URL")
+}
+
+enum Role {
+    admin
+    manager
+    employee
+    finance
+    director
+}
+
+enum ExpenseStatus {
+    pending
+    in_progress
+    approved
+    rejected
+}
+
+enum ApprovalStatus {
+    pending
+    approved
+    rejected
+}
+
+enum RuleType {
+    percentage
+    specific_approver
+    hybrid
+    sequential
+}
+
+model Company {
+    id        Int            @id @default(autoincrement())
+    name      String
+    currency  String         @default("USD")
+    users     User[]
+    rules     ApprovalRule[]
+    createdAt DateTime       @default(now())
+    updatedAt DateTime       @updatedAt
+}
+
+model User {
+    id        Int               @id @default(autoincrement())
+    companyId Int
+    name      String
+    email     String            @unique
+    password  String
+    role      Role              @default(employee)
+    company   Company           @relation(fields: [companyId], references: [id])
+    expenses  Expense[]
+    approvals Approval[]        @relation("ApproverApprovals")
+    // employee-manager relations
+    managedBy EmployeeManager[] @relation("ManagedEmployee")
+    manages   EmployeeManager[] @relation("Managers")
+    createdAt DateTime          @default(now())
+    updatedAt DateTime          @updatedAt
+}
+
+model EmployeeManager {
+    id         Int      @id @default(autoincrement())
+    employeeId Int
+    managerId  Int
+    Employee   User     @relation("ManagedEmployee", fields: [employeeId], references: [id])
+    Manager    User     @relation("Managers", fields: [managerId], references: [id])
+    createdAt  DateTime @default(now())
+    updatedAt  DateTime @updatedAt
+}
+
+model Expense {
+    id          Int           @id @default(autoincrement())
+    userId      Int
+    amount      Float
+    currency    String        @default("USD")
+    description String?
+    merchant    String?
+    date        DateTime?
+    status      ExpenseStatus @default(pending)
+    receiptPath String?
+    approvals   Approval[]
+    User        User          @relation(fields: [userId], references: [id])
+    createdAt   DateTime      @default(now())
+    updatedAt   DateTime      @updatedAt
+}
+
+model Approval {
+    id         Int            @id @default(autoincrement())
+    expenseId  Int
+    approverId Int
+    stepNo     Int            @default(1)
+    status     ApprovalStatus @default(pending)
+    comments   String?
+    actionDate DateTime?
+    Expense    Expense        @relation(fields: [expenseId], references: [id])
+    Approver   User           @relation("ApproverApprovals", fields: [approverId], references: [id])
+    createdAt  DateTime       @default(now())
+    updatedAt  DateTime       @updatedAt
+}
+
+model ApprovalRule {
+    id              Int      @id @default(autoincrement())
+    companyId       Int
+    ruleType        RuleType
+    threshold       Float?
+    approverId      Int?
+    stepOrder       String? // JSON string array for sequential order
+    amountThreshold Float?   @default(0)
+    Company         Company  @relation(fields: [companyId], references: [id])
+    createdAt       DateTime @default(now())
+    updatedAt       DateTime @updatedAt
+}

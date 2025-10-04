@@ -1,115 +1,121 @@
 require("dotenv").config();
 const bcrypt = require("bcryptjs");
-const {
-  sequelize,
-  Company,
-  User,
-  EmployeeManager,
-  ApprovalRule,
-} = require("../models");
+const prisma = require("../prisma/client");
 
 const run = async () => {
   try {
-    await sequelize.authenticate();
-    console.log("✅ DB connection ok");
+    await prisma.$connect();
+    console.log("✅ Prisma connected for seeding");
 
     // Create sample company
-    const company = await Company.create({
-      name: "ExampleCo",
-      currency: "USD",
+    const company = await prisma.company.create({
+      data: { name: "ExampleCo", currency: "USD" },
     });
     console.log("Created company:", company.name);
 
-    // Create users
     const pwd = await bcrypt.hash("password123", 10);
 
-    const admin = await User.create({
-      name: "Alice Admin",
-      email: "admin@example.com",
-      password: pwd,
-      company_id: company.id,
-      role: "admin",
+    // Create users
+    const admin = await prisma.user.create({
+      data: {
+        name: "Alice Admin",
+        email: "admin@example.com",
+        password: pwd,
+        companyId: company.id,
+        role: "admin",
+      },
     });
-    const manager = await User.create({
-      name: "Bob Manager",
-      email: "manager@example.com",
-      password: pwd,
-      company_id: company.id,
-      role: "manager",
+    const manager = await prisma.user.create({
+      data: {
+        name: "Bob Manager",
+        email: "manager@example.com",
+        password: pwd,
+        companyId: company.id,
+        role: "manager",
+      },
     });
-    const finance = await User.create({
-      name: "Carol Finance",
-      email: "finance@example.com",
-      password: pwd,
-      company_id: company.id,
-      role: "finance",
+    const finance = await prisma.user.create({
+      data: {
+        name: "Carol Finance",
+        email: "finance@example.com",
+        password: pwd,
+        companyId: company.id,
+        role: "finance",
+      },
     });
-    const director = await User.create({
-      name: "Dave Director",
-      email: "director@example.com",
-      password: pwd,
-      company_id: company.id,
-      role: "director",
+    const director = await prisma.user.create({
+      data: {
+        name: "Dave Director",
+        email: "director@example.com",
+        password: pwd,
+        companyId: company.id,
+        role: "director",
+      },
     });
-    const emp1 = await User.create({
-      name: "Eve Employee",
-      email: "eve@example.com",
-      password: pwd,
-      company_id: company.id,
-      role: "employee",
+    const emp1 = await prisma.user.create({
+      data: {
+        name: "Eve Employee",
+        email: "eve@example.com",
+        password: pwd,
+        companyId: company.id,
+        role: "employee",
+      },
     });
-    const emp2 = await User.create({
-      name: "Frank Employee",
-      email: "frank@example.com",
-      password: pwd,
-      company_id: company.id,
-      role: "employee",
+    const emp2 = await prisma.user.create({
+      data: {
+        name: "Frank Employee",
+        email: "frank@example.com",
+        password: pwd,
+        companyId: company.id,
+        role: "employee",
+      },
     });
 
     console.log("Created users");
 
     // Create manager relationships
-    await EmployeeManager.create({
-      employee_id: emp1.id,
-      manager_id: manager.id,
+    await prisma.employeeManager.create({
+      data: { employeeId: emp1.id, managerId: manager.id },
     });
-    await EmployeeManager.create({
-      employee_id: emp2.id,
-      manager_id: manager.id,
+    await prisma.employeeManager.create({
+      data: { employeeId: emp2.id, managerId: manager.id },
     });
     console.log("Manager relationships created");
 
     // Create approval rules
-    // Example sequential rule: manager -> finance -> director
-    await ApprovalRule.create({
-      company_id: company.id,
-      rule_type: "sequential",
-      step_order: JSON.stringify(["manager", "finance", "director"]),
-      amount_threshold: 0,
+    await prisma.approvalRule.create({
+      data: {
+        companyId: company.id,
+        ruleType: "sequential",
+        stepOrder: JSON.stringify(["manager", "finance", "director"]),
+        amountThreshold: 0,
+      },
     });
-
-    // Example percentage rule for large amounts
-    await ApprovalRule.create({
-      company_id: company.id,
-      rule_type: "percentage",
-      threshold: 60,
-      amount_threshold: 1000,
+    await prisma.approvalRule.create({
+      data: {
+        companyId: company.id,
+        ruleType: "percentage",
+        threshold: 60,
+        amountThreshold: 1000,
+      },
     });
-
-    // Example specific approver rule (CFO) — associate to finance user id
-    await ApprovalRule.create({
-      company_id: company.id,
-      rule_type: "specific_approver",
-      approver_id: finance.id,
-      amount_threshold: 5000,
+    await prisma.approvalRule.create({
+      data: {
+        companyId: company.id,
+        ruleType: "specific_approver",
+        approverId: finance.id,
+        amountThreshold: 5000,
+      },
     });
 
     console.log("Approval rules created");
 
     console.log("✅ Seeding completed");
+    await prisma.$disconnect();
     process.exit(0);
   } catch (err) {
     console.error("❌ Seed error:", err);
+    await prisma.$disconnect();
     process.exit(1);
   }
 };
