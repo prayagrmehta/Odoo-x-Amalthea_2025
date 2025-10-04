@@ -6,6 +6,7 @@ import EmployeeDashboard from "./pages/EmployeeDashboard";
 import ManagerDashboard from "./pages/ManagerDashboard";
 import AdminDashboard from "./pages/AdminDashboard";
 import { AuthProvider, useAuth } from "./services/auth.jsx";
+import { debugAuth } from "./services/debugAuth.js";
 
 const ProtectedRoute = ({ children, roles }) => {
   const { user } = useAuth();
@@ -51,7 +52,7 @@ export default function App() {
             <Route
               path="/manager"
               element={
-                <ProtectedRoute roles={["manager", "finance"]}>
+                <ProtectedRoute roles={["manager", "finance", "director"]}>
                   <ManagerDashboard />
                 </ProtectedRoute>
               }

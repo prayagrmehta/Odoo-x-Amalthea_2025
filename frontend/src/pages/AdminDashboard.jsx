@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from "react";
 import api from "../services/api";
+import { useAuth } from "../services/auth.jsx";
 
 export default function AdminDashboard() {
+  const { user, token } = useAuth();
   const [users, setUsers] = useState([]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -20,13 +22,32 @@ export default function AdminDashboard() {
   });
 
   useEffect(() => {
+    console.log("🚀 AdminDashboard mounted");
+    console.log("Current user:", user);
+    console.log("Current token:", token ? "EXISTS" : "MISSING");
+    console.log(
+      "API Auth header:",
+      api.defaults.headers.common["Authorization"]
+    );
+
     fetchUsers();
     fetchApprovalRules();
   }, []);
 
   const fetchUsers = async () => {
-    const res = await api.get("/users");
-    setUsers(res.data);
+    try {
+      console.log("🔍 Fetching users...");
+      console.log("Auth header:", api.defaults.headers.common["Authorization"]);
+      const res = await api.get("/users");
+      console.log("✅ Users fetched successfully:", res.data.length);
+      setUsers(res.data);
+    } catch (error) {
+      console.error(
+        "❌ Failed to fetch users:",
+        error.response?.status,
+        error.response?.data
+      );
+    }
   };
 
   const createUser = async (e) => {
