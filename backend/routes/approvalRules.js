@@ -13,6 +13,16 @@ router.get(
     try {
       const rules = await prisma.approvalRule.findMany({
         where: { companyId: req.user.company_id },
+        include: {
+          // Include approver details if this is a specific_approver rule
+          Approver: {
+            select: {
+              id: true,
+              name: true,
+              role: true,
+            },
+          },
+        },
         orderBy: { amountThreshold: "desc" },
       });
       res.json(rules);
@@ -119,14 +129,18 @@ router.post(
           rule_type === "percentage" || rule_type === "hybrid"
             ? numericThreshold
             : null,
-        approverId:
-          rule_type === "specific_approver" || rule_type === "hybrid"
-            ? numericApproverId
-            : null,
         stepOrder:
           rule_type === "sequential" ? JSON.stringify(step_order) : null,
         amountThreshold: numericAmountThreshold,
       };
+
+      // Add approver relation if needed
+      if (
+        (rule_type === "specific_approver" || rule_type === "hybrid") &&
+        numericApproverId
+      ) {
+        createData.Approver = { connect: { id: numericApproverId } };
+      }
 
       console.log("📝 Creating approval rule with data:", createData);
 

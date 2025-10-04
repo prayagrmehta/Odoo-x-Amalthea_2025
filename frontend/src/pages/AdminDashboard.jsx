@@ -450,45 +450,46 @@ export default function AdminDashboard() {
                   <div className="flex justify-between items-start">
                     <div>
                       <h4 className="font-medium">
-                        {rule.rule_type === "percentage" &&
+                        {(rule.ruleType || rule.rule_type) === "percentage" &&
                           `Percentage Based (${rule.threshold}%)`}
-                        {rule.rule_type === "specific_approver" &&
-                          "Specific Approver"}
-                        {rule.rule_type === "sequential" &&
+                        {(rule.ruleType || rule.rule_type) ===
+                          "specific_approver" && "Specific Approver"}
+                        {(rule.ruleType || rule.rule_type) === "sequential" &&
                           "Sequential Approval"}
                       </h4>
                       <p className="text-sm text-gray-600">
-                        Amount Threshold: ${rule.amount_threshold}
+                        Amount Threshold: $
+                        {rule.amountThreshold || rule.amount_threshold}
                       </p>
-                      {rule.rule_type === "specific_approver" &&
-                        rule.approver_id && (
+                      {rule.ruleType === "specific_approver" &&
+                        (rule.Approver || rule.approver_id) && (
                           <p className="text-sm text-gray-600">
                             Approver:{" "}
-                            {
+                            {rule.Approver?.name ||
                               managers.find((m) => m.id === rule.approver_id)
-                                ?.name
-                            }
+                                ?.name}
                           </p>
                         )}
-                      {rule.rule_type === "sequential" && rule.step_order && (
-                        <div className="text-sm text-gray-600">
-                          <p>Sequence:</p>
-                          <ol className="list-decimal list-inside ml-4">
-                            {JSON.parse(rule.step_order).map(
-                              (userId, index) => {
-                                const approver = managers.find(
-                                  (m) => m.id === userId
-                                );
-                                return (
-                                  <li key={userId}>
-                                    {approver?.name} ({approver?.role})
-                                  </li>
-                                );
-                              }
-                            )}
-                          </ol>
-                        </div>
-                      )}
+                      {(rule.ruleType || rule.rule_type) === "sequential" &&
+                        rule.stepOrder && (
+                          <div className="text-sm text-gray-600">
+                            <p>Sequence:</p>
+                            <ol className="list-decimal list-inside ml-4">
+                              {JSON.parse(rule.stepOrder).map(
+                                (userId, index) => {
+                                  const approver = managers.find(
+                                    (m) => m.id === userId
+                                  );
+                                  return (
+                                    <li key={userId}>
+                                      {approver?.name} ({approver?.role})
+                                    </li>
+                                  );
+                                }
+                              )}
+                            </ol>
+                          </div>
+                        )}
                     </div>
                     <button
                       onClick={() => {
