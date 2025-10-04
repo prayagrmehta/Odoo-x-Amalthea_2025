@@ -344,43 +344,40 @@ export default function ManagerDashboard() {
                             <td>
                               <div>
                                 <div className="font-medium">
-                                  {approval.Expense?.User?.name || "Unknown"}
+                                  {approval.User?.name || "Unknown"}
                                 </div>
                                 <div className="text-sm text-gray-500">
-                                  {approval.Expense?.User?.email}
+                                  {approval.User?.email}
                                 </div>
                               </div>
                             </td>
                             <td>
                               {new Date(
-                                approval.Expense?.date ||
-                                  approval.Expense?.createdAt ||
-                                  approval.createdAt
+                                approval.date || approval.createdAt
                               ).toLocaleDateString()}
                             </td>
                             <td>
                               <div>
                                 <div className="font-medium">
-                                  {approval.Expense?.description ||
-                                    "No description"}
+                                  {approval.description || "No description"}
                                 </div>
                                 <div className="text-sm text-gray-500">
-                                  {approval.Expense?.merchant}
+                                  {approval.merchant}
                                 </div>
                               </div>
                             </td>
                             <td className="font-semibold">
                               {formatCurrency(
-                                approval.Expense?.amount,
-                                approval.Expense?.currency
+                                approval.amount,
+                                approval.currency
                               )}
-                              {approval.Expense?.currency !== "USD" && (
+                              {approval.currency !== "USD" && (
                                 <div className="text-xs text-gray-500">
                                   ≈{" "}
                                   {formatCurrency(
                                     convertCurrency(
-                                      approval.Expense?.amount,
-                                      approval.Expense?.currency,
+                                      approval.amount,
+                                      approval.currency,
                                       "USD"
                                     ),
                                     "USD"

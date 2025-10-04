@@ -155,6 +155,17 @@ export default function EmployeeDashboard() {
     }
   };
 
+  const deleteExpense = async (id) => {
+    if (window.confirm("Are you sure you want to delete this expense?")) {
+      try {
+        await api.delete(`/expenses/${id}`);
+        fetchExpenses();
+      } catch (error) {
+        console.error("Error deleting expense:", error);
+      }
+    }
+  };
+
   const resetForm = () => {
     setAmount("");
     setDescription("");
@@ -426,33 +437,64 @@ export default function EmployeeDashboard() {
                               <span
                                 className={`status-badge status-${expense.status}`}
                               >
-                                {expense.status}
+                                {expense.status === "draft"
+                                  ? "Draft"
+                                  : expense.status === "pending"
+                                  ? "Pending"
+                                  : expense.status === "approved"
+                                  ? "Approved"
+                                  : expense.status === "rejected"
+                                  ? "Rejected"
+                                  : expense.status}
                               </span>
                             </td>
                             <td>
                               {expense.status === "draft" && (
-                                <button
-                                  onClick={() => {
-                                    setAmount(expense.amount.toString());
-                                    setCurrency(expense.currency);
-                                    setDescription(expense.description || "");
-                                    setMerchant(expense.merchant || "");
-                                    setCategory(expense.category || "");
-                                    setPaidBy(expense.paid_by || "");
-                                    setRemarks(expense.remarks || "");
-                                    setDate(
-                                      expense.date
-                                        ? new Date(expense.date)
-                                            .toISOString()
-                                            .split("T")[0]
-                                        : date
-                                    );
-                                    setShowForm(true);
-                                  }}
-                                  className="text-blue-600 hover:text-blue-800 text-sm font-medium"
-                                >
-                                  Edit
-                                </button>
+                                <div className="flex space-x-2">
+                                  <button
+                                    onClick={() => {
+                                      setAmount(expense.amount.toString());
+                                      setCurrency(expense.currency);
+                                      setDescription(expense.description || "");
+                                      setMerchant(expense.merchant || "");
+                                      setCategory(expense.category || "");
+                                      setPaidBy(expense.paid_by || "");
+                                      setRemarks(expense.remarks || "");
+                                      setDate(
+                                        expense.date
+                                          ? new Date(expense.date)
+                                              .toISOString()
+                                              .split("T")[0]
+                                          : date
+                                      );
+                                      setShowForm(true);
+                                    }}
+                                    className="text-blue-600 hover:text-blue-800 text-sm font-medium"
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    onClick={() => deleteExpense(expense.id)}
+                                    className="text-red-600 hover:text-red-800 text-sm font-medium"
+                                  >
+                                    Delete
+                                  </button>
+                                </div>
+                              )}
+                              {expense.status === "pending" && (
+                                <span className="text-sm text-gray-500">
+                                  Under Review
+                                </span>
+                              )}
+                              {expense.status === "approved" && (
+                                <span className="text-sm text-green-600">
+                                  ✓ Approved
+                                </span>
+                              )}
+                              {expense.status === "rejected" && (
+                                <span className="text-sm text-red-600">
+                                  ✗ Rejected
+                                </span>
                               )}
                             </td>
                           </tr>

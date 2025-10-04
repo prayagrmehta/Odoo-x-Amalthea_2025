@@ -18,12 +18,14 @@ export default function AdminDashboard() {
   const [showUserForm, setShowUserForm] = useState(false);
   const [showRuleForm, setShowRuleForm] = useState(false);
 
+
   // User form state
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("employee");
   const [managerId, setManagerId] = useState("");
+
 
   // Rule form state
   const [newRule, setNewRule] = useState({
@@ -40,6 +42,7 @@ export default function AdminDashboard() {
     totalExpenses: 0,
     pendingApprovals: 0,
     totalAmount: 0,
+    activeRules: 0,
     activeRules: 0,
   });
 
@@ -58,6 +61,7 @@ export default function AdminDashboard() {
   const fetchData = async () => {
     try {
       setLoading(true);
+      await Promise.all([fetchUsers(), fetchExpenses(), fetchApprovalRules()]);
       await Promise.all([fetchUsers(), fetchExpenses(), fetchApprovalRules()]);
     } catch (error) {
       console.error("Error fetching data:", error);
@@ -108,6 +112,12 @@ export default function AdminDashboard() {
   const calculateStats = () => {
     const pendingExpenses = expenses.filter(
       (exp) => exp.status === "pending" || exp.status === "in_progress"
+    const pendingExpenses = expenses.filter(
+      (exp) => exp.status === "pending" || exp.status === "in_progress"
+    );
+    const totalAmount = expenses.reduce(
+      (sum, exp) => sum + (exp.amount || 0),
+      0
     );
     const totalAmount = expenses.reduce(
       (sum, exp) => sum + (exp.amount || 0),
@@ -119,6 +129,7 @@ export default function AdminDashboard() {
       totalExpenses: expenses.length,
       pendingApprovals: pendingExpenses.length,
       totalAmount,
+      activeRules: approvalRules.length,
       activeRules: approvalRules.length,
     };
   };
@@ -246,9 +257,15 @@ export default function AdminDashboard() {
               <h1 className="text-xl font-bold text-gray-900">
                 Admin Dashboard
               </h1>
+              <h1 className="text-xl font-bold text-gray-900">
+                Admin Dashboard
+              </h1>
               <div className="ml-8 flex space-x-4">
                 <button
                   onClick={() => setActiveTab("overview")}
+                  className={`nav-item ${
+                    activeTab === "overview" ? "active" : ""
+                  }`}
                   className={`nav-item ${
                     activeTab === "overview" ? "active" : ""
                   }`}
@@ -260,11 +277,17 @@ export default function AdminDashboard() {
                   className={`nav-item ${
                     activeTab === "users" ? "active" : ""
                   }`}
+                  className={`nav-item ${
+                    activeTab === "users" ? "active" : ""
+                  }`}
                 >
                   Users
                 </button>
                 <button
                   onClick={() => setActiveTab("expenses")}
+                  className={`nav-item ${
+                    activeTab === "expenses" ? "active" : ""
+                  }`}
                   className={`nav-item ${
                     activeTab === "expenses" ? "active" : ""
                   }`}
@@ -276,11 +299,17 @@ export default function AdminDashboard() {
                   className={`nav-item ${
                     activeTab === "rules" ? "active" : ""
                   }`}
+                  className={`nav-item ${
+                    activeTab === "rules" ? "active" : ""
+                  }`}
                 >
                   Approval Rules
                 </button>
                 <button
                   onClick={() => setActiveTab("reports")}
+                  className={`nav-item ${
+                    activeTab === "reports" ? "active" : ""
+                  }`}
                   className={`nav-item ${
                     activeTab === "reports" ? "active" : ""
                   }`}
@@ -339,6 +368,9 @@ export default function AdminDashboard() {
                   <h3 className="text-lg font-semibold text-gray-900">
                     User Management
                   </h3>
+                  <h3 className="text-lg font-semibold text-gray-900">
+                    User Management
+                  </h3>
                 </div>
                 <div className="card-body">
                   <div className="space-y-3">
@@ -361,6 +393,9 @@ export default function AdminDashboard() {
 
               <div className="card-odoo">
                 <div className="card-header">
+                  <h3 className="text-lg font-semibold text-gray-900">
+                    Approval Rules
+                  </h3>
                   <h3 className="text-lg font-semibold text-gray-900">
                     Approval Rules
                   </h3>
@@ -392,6 +427,9 @@ export default function AdminDashboard() {
                   <h3 className="text-lg font-semibold text-gray-900">
                     System Reports
                   </h3>
+                  <h3 className="text-lg font-semibold text-gray-900">
+                    System Reports
+                  </h3>
                 </div>
                 <div className="card-body">
                   <div className="space-y-3">
@@ -415,6 +453,9 @@ export default function AdminDashboard() {
             {/* Recent Activity */}
             <div className="card-odoo">
               <div className="card-header">
+                <h3 className="text-lg font-semibold text-gray-900">
+                  Recent Activity
+                </h3>
                 <h3 className="text-lg font-semibold text-gray-900">
                   Recent Activity
                 </h3>
@@ -443,6 +484,10 @@ export default function AdminDashboard() {
                             <td>
                               {expense.description || "Expense submitted"}
                             </td>
+                            <td>{expense.User?.name || "Unknown"}</td>
+                            <td>
+                              {expense.description || "Expense submitted"}
+                            </td>
                             <td className="font-semibold">
                               {formatCurrency(expense.amount, expense.currency)}
                             </td>
@@ -450,8 +495,14 @@ export default function AdminDashboard() {
                               <span
                                 className={`status-badge status-${expense.status}`}
                               >
+                              <span
+                                className={`status-badge status-${expense.status}`}
+                              >
                                 {expense.status}
                               </span>
+                            </td>
+                            <td>
+                              {new Date(expense.createdAt).toLocaleDateString()}
                             </td>
                             <td>
                               {new Date(expense.createdAt).toLocaleDateString()}
@@ -473,6 +524,9 @@ export default function AdminDashboard() {
             <div className="card-odoo">
               <div className="card-header">
                 <div className="flex justify-between items-center">
+                  <h3 className="text-lg font-semibold text-gray-900">
+                    User Management
+                  </h3>
                   <h3 className="text-lg font-semibold text-gray-900">
                     User Management
                   </h3>
@@ -509,6 +563,17 @@ export default function AdminDashboard() {
                             <td className="font-medium">{user.name}</td>
                             <td>{user.email}</td>
                             <td>
+                              <span
+                                className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                                  user.role === "admin"
+                                    ? "bg-purple-100 text-purple-800"
+                                    : user.role === "manager"
+                                    ? "bg-blue-100 text-blue-800"
+                                    : user.role === "finance"
+                                    ? "bg-green-100 text-green-800"
+                                    : "bg-gray-100 text-gray-800"
+                                }`}
+                              >
                               <span
                                 className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
                                   user.role === "admin"
@@ -564,6 +629,9 @@ export default function AdminDashboard() {
                                 onChange={(e) =>
                                   changeRole(user.id, e.target.value)
                                 }
+                                onChange={(e) =>
+                                  changeRole(user.id, e.target.value)
+                                }
                                 className="text-sm border border-gray-300 rounded px-2 py-1"
                               >
                                 <option value="employee">Employee</option>
@@ -589,6 +657,9 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <div className="card-odoo">
               <div className="card-header">
+                <h3 className="text-lg font-semibold text-gray-900">
+                  All Expenses
+                </h3>
                 <h3 className="text-lg font-semibold text-gray-900">
                   All Expenses
                 </h3>
@@ -623,6 +694,15 @@ export default function AdminDashboard() {
                             <td className="font-medium">
                               {expense.description || "No description"}
                             </td>
+                            <td>{expense.User?.name || "Unknown"}</td>
+                            <td>
+                              {new Date(
+                                expense.date || expense.createdAt
+                              ).toLocaleDateString()}
+                            </td>
+                            <td className="font-medium">
+                              {expense.description || "No description"}
+                            </td>
                             <td className="font-semibold">
                               {formatCurrency(expense.amount, expense.currency)}
                             </td>
@@ -630,8 +710,14 @@ export default function AdminDashboard() {
                               <span
                                 className={`status-badge status-${expense.status}`}
                               >
+                              <span
+                                className={`status-badge status-${expense.status}`}
+                              >
                                 {expense.status}
                               </span>
+                            </td>
+                            <td>
+                              {new Date(expense.createdAt).toLocaleDateString()}
                             </td>
                             <td>
                               {new Date(expense.createdAt).toLocaleDateString()}
@@ -653,6 +739,9 @@ export default function AdminDashboard() {
             <div className="card-odoo">
               <div className="card-header">
                 <div className="flex justify-between items-center">
+                  <h3 className="text-lg font-semibold text-gray-900">
+                    Approval Rules
+                  </h3>
                   <h3 className="text-lg font-semibold text-gray-900">
                     Approval Rules
                   </h3>
@@ -747,6 +836,9 @@ export default function AdminDashboard() {
                 <h3 className="text-lg font-semibold text-gray-900">
                   System Reports
                 </h3>
+                <h3 className="text-lg font-semibold text-gray-900">
+                  System Reports
+                </h3>
               </div>
               <div className="card-body">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -759,6 +851,9 @@ export default function AdminDashboard() {
                         <div className="text-sm mt-1">
                           (Chart integration needed)
                         </div>
+                        <div className="text-sm mt-1">
+                          (Chart integration needed)
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -768,6 +863,9 @@ export default function AdminDashboard() {
                       <div className="text-center">
                         <div className="text-4xl mb-2">🥧</div>
                         <div>Expense distribution</div>
+                        <div className="text-sm mt-1">
+                          (Chart integration needed)
+                        </div>
                         <div className="text-sm mt-1">
                           (Chart integration needed)
                         </div>
@@ -786,6 +884,9 @@ export default function AdminDashboard() {
             <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
               <div className="card-header">
                 <div className="flex justify-between items-center">
+                  <h3 className="text-lg font-semibold text-gray-900">
+                    Add New User
+                  </h3>
                   <h3 className="text-lg font-semibold text-gray-900">
                     Add New User
                   </h3>
@@ -866,6 +967,15 @@ export default function AdminDashboard() {
                             {manager.name}
                           </option>
                         ))}
+                      {users
+                        .filter(
+                          (u) => u.role === "manager" || u.role === "director"
+                        )
+                        .map((manager) => (
+                          <option key={manager.id} value={manager.id}>
+                            {manager.name}
+                          </option>
+                        ))}
                     </select>
                   </div>
                   <div className="flex justify-end space-x-4 mt-6">
@@ -879,6 +989,7 @@ export default function AdminDashboard() {
                     >
                       Cancel
                     </button>
+                    <button type="submit" className="btn-odoo btn-primary">
                     <button type="submit" className="btn-odoo btn-primary">
                       Create User
                     </button>
@@ -895,6 +1006,9 @@ export default function AdminDashboard() {
             <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
               <div className="card-header">
                 <div className="flex justify-between items-center">
+                  <h3 className="text-lg font-semibold text-gray-900">
+                    Create Approval Rule
+                  </h3>
                   <h3 className="text-lg font-semibold text-gray-900">
                     Create Approval Rule
                   </h3>
@@ -916,8 +1030,14 @@ export default function AdminDashboard() {
                       onChange={(e) =>
                         setNewRule({ ...newRule, rule_type: e.target.value })
                       }
+                      onChange={(e) =>
+                        setNewRule({ ...newRule, rule_type: e.target.value })
+                      }
                     >
                       <option value="percentage">Percentage Based</option>
+                      <option value="specific_approver">
+                        Specific Approver
+                      </option>
                       <option value="specific_approver">
                         Specific Approver
                       </option>
@@ -938,8 +1058,15 @@ export default function AdminDashboard() {
                           amount_threshold: parseFloat(e.target.value),
                         })
                       }
+                      onChange={(e) =>
+                        setNewRule({
+                          ...newRule,
+                          amount_threshold: parseFloat(e.target.value),
+                        })
+                      }
                     />
                   </div>
+                  {newRule.rule_type === "percentage" && (
                   {newRule.rule_type === "percentage" && (
                     <div className="form-group">
                       <label className="form-label">Threshold Percentage</label>
@@ -948,6 +1075,12 @@ export default function AdminDashboard() {
                         className="form-control"
                         placeholder="50"
                         value={newRule.threshold}
+                        onChange={(e) =>
+                          setNewRule({
+                            ...newRule,
+                            threshold: parseInt(e.target.value),
+                          })
+                        }
                         onChange={(e) =>
                           setNewRule({
                             ...newRule,
@@ -1065,6 +1198,7 @@ export default function AdminDashboard() {
                     >
                       Cancel
                     </button>
+                    <button type="submit" className="btn-odoo btn-primary">
                     <button type="submit" className="btn-odoo btn-primary">
                       Create Rule
                     </button>
