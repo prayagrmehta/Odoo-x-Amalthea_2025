@@ -22,7 +22,8 @@ export default function Login() {
       if (res.data.user.role === "admin") navigate("/admin");
       else if (
         res.data.user.role === "manager" ||
-        res.data.user.role === "finance"
+        res.data.user.role === "finance" ||
+        res.data.user.role === "director"
       )
         navigate("/manager");
       else navigate("/employee");
@@ -34,13 +35,17 @@ export default function Login() {
   const handleForgotPassword = async (e) => {
     e.preventDefault();
     try {
-      const res = await api.post("/auth/forgot-password", { email: forgotPasswordEmail });
+      const res = await api.post("/auth/forgot-password", {
+        email: forgotPasswordEmail,
+      });
       setForgotPasswordMessage(res.data.message);
       if (res.data.newPassword) {
         setForgotPasswordMessage(`New password: ${res.data.newPassword}`);
       }
     } catch (err) {
-      setForgotPasswordMessage(err.response?.data?.error || "Failed to reset password");
+      setForgotPasswordMessage(
+        err.response?.data?.error || "Failed to reset password"
+      );
     }
   };
 
@@ -48,7 +53,7 @@ export default function Login() {
     <div className="max-w-md mx-auto bg-white p-6 rounded shadow">
       <h2 className="text-xl font-bold mb-4">Login</h2>
       {error && <div className="text-red-600 mb-2">{error}</div>}
-      
+
       {!showForgotPassword ? (
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -73,7 +78,10 @@ export default function Login() {
               required
             />
           </div>
-          <button type="submit" className="w-full bg-blue-600 text-white p-2 rounded hover:bg-blue-700">
+          <button
+            type="submit"
+            className="w-full bg-blue-600 text-white p-2 rounded hover:bg-blue-700"
+          >
             Login
           </button>
           <div className="text-center">
@@ -90,11 +98,13 @@ export default function Login() {
         <div>
           <h3 className="text-lg font-semibold mb-4">Reset Password</h3>
           {forgotPasswordMessage && (
-            <div className={`mb-4 p-3 rounded ${
-              forgotPasswordMessage.includes('successfully') 
-                ? 'bg-green-100 text-green-800' 
-                : 'bg-red-100 text-red-800'
-            }`}>
+            <div
+              className={`mb-4 p-3 rounded ${
+                forgotPasswordMessage.includes("successfully")
+                  ? "bg-green-100 text-green-800"
+                  : "bg-red-100 text-red-800"
+              }`}
+            >
               {forgotPasswordMessage}
             </div>
           )}
@@ -131,7 +141,7 @@ export default function Login() {
           </form>
         </div>
       )}
-      
+
       <div className="mt-4 text-center">
         <p className="text-sm text-gray-600">
           Don't have an account?{" "}
