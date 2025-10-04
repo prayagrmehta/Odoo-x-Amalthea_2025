@@ -1,7 +1,7 @@
-import React from 'react';
+import React from "react";
 
 // Simple chart component using CSS for basic visualization
-const SimpleChart = ({ data, type = 'bar', title }) => {
+const SimpleChart = ({ data, type = "bar", title }) => {
   if (!data || data.length === 0) {
     return (
       <div className="h-64 flex items-center justify-center text-gray-500 border-2 border-dashed border-gray-300 rounded-lg">
@@ -13,9 +13,9 @@ const SimpleChart = ({ data, type = 'bar', title }) => {
     );
   }
 
-  const maxValue = Math.max(...data.map(item => item.value));
+  const maxValue = Math.max(...data.map((item) => item.value));
 
-  if (type === 'bar') {
+  if (type === "bar") {
     return (
       <div className="bg-white p-4 rounded-lg border">
         {title && <h3 className="font-semibold mb-4">{title}</h3>}
@@ -31,8 +31,8 @@ const SimpleChart = ({ data, type = 'bar', title }) => {
                   style={{ width: `${(item.value / maxValue) * 100}%` }}
                 >
                   <span className="text-white text-xs font-semibold">
-                    {typeof item.value === 'number' && item.value > 999 
-                      ? `$${(item.value / 1000).toFixed(1)}k` 
+                    {typeof item.value === "number" && item.value > 999
+                      ? `$${(item.value / 1000).toFixed(1)}k`
                       : item.value}
                   </span>
                 </div>
@@ -44,22 +44,22 @@ const SimpleChart = ({ data, type = 'bar', title }) => {
     );
   }
 
-  if (type === 'pie') {
+  if (type === "pie") {
     const total = data.reduce((sum, item) => sum + item.value, 0);
     let cumulativePercentage = 0;
-    
+
     const pieSegments = data.map((item, index) => {
       const percentage = (item.value / total) * 100;
       const startAngle = cumulativePercentage * 3.6; // Convert to degrees
       cumulativePercentage += percentage;
       const endAngle = cumulativePercentage * 3.6;
-      
+
       return {
         ...item,
         percentage: percentage.toFixed(1),
         startAngle,
         endAngle,
-        color: `hsl(${index * 60}, 70%, 50%)`
+        color: `hsl(${index * 60}, 70%, 50%)`,
       };
     });
 
@@ -70,19 +70,28 @@ const SimpleChart = ({ data, type = 'bar', title }) => {
           <div className="relative w-48 h-48">
             <svg viewBox="0 0 200 200" className="w-full h-full">
               {pieSegments.map((segment, index) => {
-                const x1 = 100 + 80 * Math.cos((segment.startAngle - 90) * Math.PI / 180);
-                const y1 = 100 + 80 * Math.sin((segment.startAngle - 90) * Math.PI / 180);
-                const x2 = 100 + 80 * Math.cos((segment.endAngle - 90) * Math.PI / 180);
-                const y2 = 100 + 80 * Math.sin((segment.endAngle - 90) * Math.PI / 180);
-                
-                const largeArcFlag = segment.endAngle - segment.startAngle > 180 ? 1 : 0;
-                
+                const x1 =
+                  100 +
+                  80 * Math.cos(((segment.startAngle - 90) * Math.PI) / 180);
+                const y1 =
+                  100 +
+                  80 * Math.sin(((segment.startAngle - 90) * Math.PI) / 180);
+                const x2 =
+                  100 +
+                  80 * Math.cos(((segment.endAngle - 90) * Math.PI) / 180);
+                const y2 =
+                  100 +
+                  80 * Math.sin(((segment.endAngle - 90) * Math.PI) / 180);
+
+                const largeArcFlag =
+                  segment.endAngle - segment.startAngle > 180 ? 1 : 0;
+
                 const pathData = [
                   `M 100 100`,
                   `L ${x1} ${y1}`,
                   `A 80 80 0 ${largeArcFlag} 1 ${x2} ${y2}`,
-                  'Z'
-                ].join(' ');
+                  "Z",
+                ].join(" ");
 
                 return (
                   <path

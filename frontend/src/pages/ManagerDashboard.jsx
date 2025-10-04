@@ -59,14 +59,15 @@ export default function ManagerDashboard() {
       const data = await response.json();
       setExchangeRates(data.rates);
     } catch (error) {
-      console.error('Failed to fetch exchange rates:', error);
+      console.error("Failed to fetch exchange rates:", error);
     }
   };
 
-  const convertCurrency = (amount, fromCurrency, toCurrency = 'USD') => {
+  const convertCurrency = (amount, fromCurrency, toCurrency = "USD") => {
     if (fromCurrency === toCurrency) return amount;
-    if (!exchangeRates[fromCurrency] || !exchangeRates[toCurrency]) return amount;
-    
+    if (!exchangeRates[fromCurrency] || !exchangeRates[toCurrency])
+      return amount;
+
     const usdAmount = amount / exchangeRates[fromCurrency];
     return usdAmount * exchangeRates[toCurrency];
   };

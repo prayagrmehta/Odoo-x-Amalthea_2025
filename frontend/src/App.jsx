@@ -6,6 +6,7 @@ import EmployeeDashboard from "./pages/EmployeeDashboard";
 import ManagerDashboard from "./pages/ManagerDashboard";
 import AdminDashboard from "./pages/AdminDashboard";
 import { AuthProvider, useAuth } from "./services/auth.jsx";
+import { debugAuth } from "./services/debugAuth.js";
 
 const ProtectedRoute = ({ children, roles }) => {
   const { user } = useAuth();

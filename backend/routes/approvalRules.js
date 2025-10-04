@@ -30,6 +30,8 @@ router.post(
   authorizeRoles("admin"),
   async (req, res) => {
     try {
+      console.log("🔍 Creating approval rule with data:", req.body);
+
       const {
         rule_type,
         threshold,
@@ -67,11 +69,24 @@ router.post(
       if (amount_threshold !== undefined && amount_threshold !== null) {
         numericAmountThreshold = parseFloat(amount_threshold);
         if (isNaN(numericAmountThreshold) || numericAmountThreshold < 0) {
-          return res
-            .status(400)
-            .json({
-              error: "Amount threshold must be a valid non-negative number",
-            });
+          return res.status(400).json({
+            error: "Amount threshold must be a valid non-negative number",
+          });
+        }
+      }
+
+      // Convert approver_id to integer
+      let numericApproverId = null;
+      if (
+        approver_id !== undefined &&
+        approver_id !== null &&
+        approver_id !== ""
+      ) {
+        numericApproverId = parseInt(approver_id);
+        if (isNaN(numericApproverId)) {
+          return res.status(400).json({
+            error: "approver_id must be a valid integer",
+          });
         }
       }
 
@@ -97,22 +112,26 @@ router.post(
         });
       }
 
+      const createData = {
+        Company: { connect: { id: req.user.company_id } },
+        ruleType: rule_type,
+        threshold:
+          rule_type === "percentage" || rule_type === "hybrid"
+            ? numericThreshold
+            : null,
+        approverId:
+          rule_type === "specific_approver" || rule_type === "hybrid"
+            ? numericApproverId
+            : null,
+        stepOrder:
+          rule_type === "sequential" ? JSON.stringify(step_order) : null,
+        amountThreshold: numericAmountThreshold,
+      };
+
+      console.log("📝 Creating approval rule with data:", createData);
+
       const rule = await prisma.approvalRule.create({
-        data: {
-          company: { connect: { id: req.user.company_id } },
-          ruleType: rule_type,
-          threshold:
-            rule_type === "percentage" || rule_type === "hybrid"
-              ? numericThreshold
-              : null,
-          approverId:
-            rule_type === "specific_approver" || rule_type === "hybrid"
-              ? approver_id
-              : null,
-          stepOrder:
-            rule_type === "sequential" ? JSON.stringify(step_order) : null,
-          amountThreshold: numericAmountThreshold,
-        },
+        data: createData,
       });
 
       res
@@ -161,11 +180,9 @@ router.put(
       if (amount_threshold !== undefined) {
         numericAmountThreshold = parseFloat(amount_threshold);
         if (isNaN(numericAmountThreshold) || numericAmountThreshold < 0) {
-          return res
-            .status(400)
-            .json({
-              error: "Amount threshold must be a valid non-negative number",
-            });
+          return res.status(400).json({
+            error: "Amount threshold must be a valid non-negative number",
+          });
         }
       }
 

@@ -13,21 +13,21 @@ export default function Signup() {
   const navigate = useNavigate();
 
   const countryCurrencyMap = {
-    'US': 'USD',
-    'GB': 'GBP', 
-    'DE': 'EUR',
-    'FR': 'EUR',
-    'IT': 'EUR',
-    'ES': 'EUR',
-    'IN': 'INR',
-    'JP': 'JPY',
-    'CA': 'CAD',
-    'AU': 'AUD'
+    US: "USD",
+    GB: "GBP",
+    DE: "EUR",
+    FR: "EUR",
+    IT: "EUR",
+    ES: "EUR",
+    IN: "INR",
+    JP: "JPY",
+    CA: "CAD",
+    AU: "AUD",
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     if (password !== confirmPassword) {
       setError("Passwords do not match");
       return;
@@ -40,7 +40,7 @@ export default function Signup() {
         password,
         company_name: companyName,
         country,
-        currency: countryCurrencyMap[country] || 'USD'
+        currency: countryCurrencyMap[country] || "USD",
       });
       navigate("/login");
     } catch (err) {
@@ -72,7 +72,7 @@ export default function Signup() {
                 <div className="text-red-800 text-sm">{error}</div>
               </div>
             )}
-            
+
             <form onSubmit={handleSubmit} className="form-odoo">
               <div className="form-group">
                 <label className="form-label">Full Name *</label>
@@ -156,7 +156,8 @@ export default function Signup() {
                 </select>
                 {country && (
                   <div className="text-sm text-gray-500 mt-1">
-                    💱 Base currency will be set to <strong>{countryCurrencyMap[country] || 'USD'}</strong>
+                    💱 Base currency will be set to{" "}
+                    <strong>{countryCurrencyMap[country] || "USD"}</strong>
                   </div>
                 )}
               </div>
@@ -170,13 +171,22 @@ export default function Signup() {
                     className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
                     required
                   />
-                  <label htmlFor="agree-terms" className="ml-2 block text-sm text-gray-900">
+                  <label
+                    htmlFor="agree-terms"
+                    className="ml-2 block text-sm text-gray-900"
+                  >
                     I agree to the{" "}
-                    <a href="#" className="font-medium text-blue-600 hover:text-blue-500">
+                    <a
+                      href="#"
+                      className="font-medium text-blue-600 hover:text-blue-500"
+                    >
                       Terms of Service
                     </a>{" "}
                     and{" "}
-                    <a href="#" className="font-medium text-blue-600 hover:text-blue-500">
+                    <a
+                      href="#"
+                      className="font-medium text-blue-600 hover:text-blue-500"
+                    >
                       Privacy Policy
                     </a>
                   </label>
@@ -187,14 +197,16 @@ export default function Signup() {
                 Create Company Account
               </button>
             </form>
-            
+
             <div className="mt-6">
               <div className="relative">
                 <div className="absolute inset-0 flex items-center">
                   <div className="w-full border-t border-gray-300" />
                 </div>
                 <div className="relative flex justify-center text-sm">
-                  <span className="px-2 bg-white text-gray-500">Already have an account?</span>
+                  <span className="px-2 bg-white text-gray-500">
+                    Already have an account?
+                  </span>
                 </div>
               </div>
 

@@ -26,7 +26,7 @@ export default function EmployeeDashboard() {
   });
   const [chartData, setChartData] = useState({
     monthlyData: [],
-    categoryData: []
+    categoryData: [],
   });
 
   useEffect(() => {
@@ -73,41 +73,62 @@ export default function EmployeeDashboard() {
 
   const calculateChartData = (expenseData) => {
     const now = new Date();
-    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    
+    const monthNames = [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ];
+
     // Calculate monthly data for the last 6 months
     const monthlyData = [];
     for (let i = 5; i >= 0; i--) {
       const targetDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const monthExpenses = expenseData.filter(exp => {
+      const monthExpenses = expenseData.filter((exp) => {
         const expDate = new Date(exp.createdAt);
-        return expDate.getMonth() === targetDate.getMonth() && 
-               expDate.getFullYear() === targetDate.getFullYear();
+        return (
+          expDate.getMonth() === targetDate.getMonth() &&
+          expDate.getFullYear() === targetDate.getFullYear()
+        );
       });
-      
+
       monthlyData.push({
         month: monthNames[targetDate.getMonth()],
-        amount: monthExpenses.reduce((sum, exp) => sum + exp.amount, 0)
+        amount: monthExpenses.reduce((sum, exp) => sum + exp.amount, 0),
       });
     }
 
     // Calculate category data
     const categoryTotals = {};
-    expenseData.forEach(exp => {
-      const category = exp.category || 'Other';
+    expenseData.forEach((exp) => {
+      const category = exp.category || "Other";
       categoryTotals[category] = (categoryTotals[category] || 0) + exp.amount;
     });
 
-    const totalAmount = Object.values(categoryTotals).reduce((sum, amount) => sum + amount, 0);
-    const categoryData = Object.entries(categoryTotals).map(([category, amount]) => ({
-      label: category,
-      amount: amount,
-      percentage: totalAmount > 0 ? Math.round((amount / totalAmount) * 100) : 0
-    })).sort((a, b) => b.amount - a.amount);
+    const totalAmount = Object.values(categoryTotals).reduce(
+      (sum, amount) => sum + amount,
+      0
+    );
+    const categoryData = Object.entries(categoryTotals)
+      .map(([category, amount]) => ({
+        label: category,
+        amount: amount,
+        percentage:
+          totalAmount > 0 ? Math.round((amount / totalAmount) * 100) : 0,
+      }))
+      .sort((a, b) => b.amount - a.amount);
 
     setChartData({
       monthlyData,
-      categoryData
+      categoryData,
     });
   };
 
@@ -462,9 +483,12 @@ export default function EmployeeDashboard() {
                     </h4>
                     <div className="bg-white p-4 rounded-lg border">
                       <div className="space-y-2">
-                        {chartData.monthlyData.length > 0 ? chartData.monthlyData.map(
-                          (monthData, index) => {
-                            const maxAmount = Math.max(...chartData.monthlyData.map(m => m.amount), 1);
+                        {chartData.monthlyData.length > 0 ? (
+                          chartData.monthlyData.map((monthData, index) => {
+                            const maxAmount = Math.max(
+                              ...chartData.monthlyData.map((m) => m.amount),
+                              1
+                            );
                             return (
                               <div
                                 key={monthData.month}
@@ -477,7 +501,10 @@ export default function EmployeeDashboard() {
                                   <div
                                     className="bg-blue-600 h-6 rounded-full flex items-center justify-end px-2"
                                     style={{
-                                      width: `${Math.max((monthData.amount / maxAmount) * 100, 5)}%`,
+                                      width: `${Math.max(
+                                        (monthData.amount / maxAmount) * 100,
+                                        5
+                                      )}%`,
                                     }}
                                   >
                                     <span className="text-white text-xs font-semibold">
@@ -487,7 +514,7 @@ export default function EmployeeDashboard() {
                                 </div>
                               </div>
                             );
-                          }
+                          })
                         ) : (
                           <div className="text-center text-gray-500 py-8">
                             No expense data available
@@ -501,45 +528,50 @@ export default function EmployeeDashboard() {
                     <div className="bg-white p-4 rounded-lg border">
                       <div className="flex items-center justify-center">
                         <div className="text-center space-y-4">
-                          {chartData.categoryData.length > 0 ? chartData.categoryData.map((category, index) => {
-                            const colors = [
-                              "bg-blue-500",
-                              "bg-green-500", 
-                              "bg-purple-500",
-                              "bg-orange-500",
-                              "bg-red-500",
-                              "bg-yellow-500",
-                              "bg-indigo-500",
-                              "bg-pink-500",
-                              "bg-gray-500"
-                            ];
-                            const color = colors[index % colors.length];
-                            
-                            return (
-                              <div
-                                key={category.label}
-                                className="flex items-center space-x-3"
-                              >
+                          {chartData.categoryData.length > 0 ? (
+                            chartData.categoryData.map((category, index) => {
+                              const colors = [
+                                "bg-blue-500",
+                                "bg-green-500",
+                                "bg-purple-500",
+                                "bg-orange-500",
+                                "bg-red-500",
+                                "bg-yellow-500",
+                                "bg-indigo-500",
+                                "bg-pink-500",
+                                "bg-gray-500",
+                              ];
+                              const color = colors[index % colors.length];
+
+                              return (
                                 <div
-                                  className={`w-4 h-4 rounded ${color}`}
-                                ></div>
-                                <div className="flex-1 text-left">
-                                  <div className="text-sm font-medium">
-                                    {category.label}
-                                  </div>
-                                  <div className="text-xs text-gray-500">
-                                    {category.percentage}% (${category.amount.toFixed(0)})
-                                  </div>
-                                </div>
-                                <div className="w-16 bg-gray-200 rounded-full h-2">
+                                  key={category.label}
+                                  className="flex items-center space-x-3"
+                                >
                                   <div
-                                    className={`h-2 rounded-full ${color}`}
-                                    style={{ width: `${category.percentage}%` }}
+                                    className={`w-4 h-4 rounded ${color}`}
                                   ></div>
+                                  <div className="flex-1 text-left">
+                                    <div className="text-sm font-medium">
+                                      {category.label}
+                                    </div>
+                                    <div className="text-xs text-gray-500">
+                                      {category.percentage}% ($
+                                      {category.amount.toFixed(0)})
+                                    </div>
+                                  </div>
+                                  <div className="w-16 bg-gray-200 rounded-full h-2">
+                                    <div
+                                      className={`h-2 rounded-full ${color}`}
+                                      style={{
+                                        width: `${category.percentage}%`,
+                                      }}
+                                    ></div>
+                                  </div>
                                 </div>
-                              </div>
-                            );
-                          }) : (
+                              );
+                            })
+                          ) : (
                             <div className="text-gray-500 py-8">
                               No expense categories available
                             </div>
