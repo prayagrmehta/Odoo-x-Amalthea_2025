@@ -2,4 +2,374 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Odoo-inspired CSS Variables */
+:root {
+  --odoo-primary: #017e84;
+  --odoo-primary-dark: #015659;
+  --odoo-secondary: #8f5a9f;
+  --odoo-success: #28a745;
+  --odoo-warning: #ffc107;
+  --odoo-danger: #dc3545;
+  --odoo-info: #17a2b8;
+  --odoo-light: #f8f9fa;
+  --odoo-dark: #343a40;
+  --odoo-border: #dee2e6;
+  --odoo-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  --odoo-shadow-lg: 0 4px 8px rgba(0,0,0,0.12);
+  --odoo-border-radius: 8px;
+  --odoo-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
+}
+
+/* Global Styles */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--odoo-font-family);
+  background-color: #f0f0f0;
+  margin: 0;
+  padding: 0;
+  line-height: 1.6;
+}
+
+/* Odoo Button Styles */
+.btn-odoo {
+  @apply px-4 py-2 rounded-lg font-medium transition-all duration-200 border;
+}
+
+.btn-primary {
+  background-color: var(--odoo-primary);
+  color: white;
+  border-color: var(--odoo-primary);
+}
+
+.btn-primary:hover {
+  background-color: var(--odoo-primary-dark);
+  border-color: var(--odoo-primary-dark);
+  transform: translateY(-1px);
+  box-shadow: var(--odoo-shadow);
+}
+
+.btn-secondary {
+  @apply bg-gray-100 text-gray-700 border-gray-300;
+}
+
+.btn-secondary:hover {
+  @apply bg-gray-200 border-gray-400;
+  transform: translateY(-1px);
+}
+
+.btn-success {
+  background-color: var(--odoo-success);
+  color: white;
+  border-color: var(--odoo-success);
+}
+
+.btn-danger {
+  background-color: var(--odoo-danger);
+  color: white;
+  border-color: var(--odoo-danger);
+}
+
+/* Odoo Card Styles */
+.card-odoo {
+  @apply bg-white rounded-lg border border-gray-200;
+  box-shadow: var(--odoo-shadow);
+  transition: box-shadow 0.2s ease;
+}
+
+.card-odoo:hover {
+  box-shadow: var(--odoo-shadow-lg);
+}
+
+.card-header {
+  @apply px-6 py-4 border-b border-gray-200 bg-gray-50 rounded-t-lg;
+}
+
+.card-body {
+  @apply p-6;
+}
+
+/* Odoo Form Styles */
+.form-odoo {
+  @apply space-y-4;
+}
+
+.form-group {
+  @apply space-y-2;
+}
+
+.form-label {
+  @apply block text-sm font-medium text-gray-700;
+}
+
+.form-control {
+  @apply w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-opacity-50 transition-colors;
+}
+
+.form-control:focus {
+  border-color: var(--odoo-primary);
+  box-shadow: 0 0 0 3px rgba(1, 126, 132, 0.1);
+}
+
+/* Odoo Table Styles */
+.table-odoo {
+  @apply w-full border-collapse bg-white rounded-lg overflow-hidden;
+  box-shadow: var(--odoo-shadow);
+}
+
+.table-odoo th {
+  @apply bg-gray-50 px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b border-gray-200;
+}
+
+.table-odoo td {
+  @apply px-6 py-4 whitespace-nowrap text-sm text-gray-900 border-b border-gray-100;
+}
+
+.table-odoo tbody tr:hover {
+  @apply bg-gray-50;
+}
+
+/* Status Badges */
+.status-badge {
+  @apply inline-flex px-2 py-1 text-xs font-semibold rounded-full;
+}
+
+.status-draft {
+  @apply bg-gray-100 text-gray-800;
+}
+
+.status-pending {
+  @apply bg-yellow-100 text-yellow-800;
+}
+
+.status-approved {
+  @apply bg-green-100 text-green-800;
+}
+
+.status-rejected {
+  @apply bg-red-100 text-red-800;
+}
+
+.status-in-progress {
+  @apply bg-blue-100 text-blue-800;
+}
+
+/* Navigation Styles */
+.nav-odoo {
+  @apply bg-white border-b border-gray-200;
+  box-shadow: var(--odoo-shadow);
+}
+
+.nav-item {
+  @apply px-4 py-2 text-gray-700 hover:text-gray-900 hover:bg-gray-50 rounded-md transition-colors;
+}
+
+.nav-item.active {
+  color: var(--odoo-primary);
+  @apply bg-blue-50;
+}
+
+/* Sidebar Styles */
+.sidebar-odoo {
+  @apply bg-white border-r border-gray-200 h-full;
+  box-shadow: 2px 0 4px rgba(0,0,0,0.05);
+}
+
+.sidebar-item {
+  @apply block px-4 py-3 text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors border-l-4 border-transparent;
+}
+
+.sidebar-item.active {
+  color: var(--odoo-primary);
+  @apply bg-blue-50;
+  border-left-color: var(--odoo-primary);
+}
+
+.sidebar-item:hover {
+  border-left-color: #e5e7eb;
+}
+
+/* Chart Container */
+.chart-container {
+  @apply bg-white p-6 rounded-lg border border-gray-200;
+  box-shadow: var(--odoo-shadow);
+}
+
+/* Responsive Grid */
+.grid-responsive {
+  @apply grid gap-6;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+
+/* Statistics Cards */
+.stat-card {
+  @apply bg-white p-6 rounded-lg border border-gray-200 text-center;
+  box-shadow: var(--odoo-shadow);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--odoo-shadow-lg);
+}
+
+.stat-value {
+  @apply text-3xl font-bold text-gray-900;
+}
+
+.stat-label {
+  @apply text-sm text-gray-500 mt-1;
+}
+
+/* Loading Spinner */
+.spinner {
+  @apply inline-block w-6 h-6 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin;
+}
+
+/* Mobile Responsiveness */
+@media (max-width: 768px) {
+  .table-odoo {
+    @apply text-sm;
+  }
+  
+  .table-odoo th,
+  .table-odoo td {
+    @apply px-3 py-2;
+  }
+  
+  .card-body {
+    @apply p-4;
+  }
+  
+  .card-header {
+    @apply px-4 py-3;
+  }
+  
+  .nav-odoo .max-w-7xl {
+    @apply px-2;
+  }
+  
+  .nav-item {
+    @apply px-2 py-1 text-sm;
+  }
+  
+  .btn-odoo {
+    @apply px-3 py-2 text-sm;
+  }
+  
+  .stat-card {
+    @apply p-4;
+  }
+  
+  .stat-value {
+    @apply text-2xl;
+  }
+  
+  .form-control {
+    @apply py-3;
+  }
+}
+
+@media (max-width: 640px) {
+  .grid-responsive {
+    grid-template-columns: 1fr;
+  }
+  
+  .nav-odoo h1 {
+    @apply text-lg;
+  }
+  
+  .nav-odoo .ml-8 {
+    @apply ml-4;
+  }
+}
+
+/* Print Styles */
+@media print {
+  .nav-odoo,
+  .btn-odoo,
+  button {
+    display: none !important;
+  }
+  
+  .card-odoo {
+    @apply border border-gray-300;
+    box-shadow: none;
+  }
+  
+  .table-odoo {
+    border: 1px solid #ddd;
+  }
+  
+  .status-badge {
+    @apply border border-gray-400;
+  }
+}
+
+/* Focus States for Accessibility */
+.btn-odoo:focus,
+.form-control:focus,
+.nav-item:focus {
+  outline: 2px solid var(--odoo-primary);
+  outline-offset: 2px;
+}
+
+/* Hover Animations */
+.card-odoo,
+.stat-card,
+.btn-odoo {
+  transition: all 0.2s ease-in-out;
+}
+
+/* Loading Animations */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.loading-pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Success Animation */
+@keyframes slideInUp {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.slide-in-up {
+  animation: slideInUp 0.3s ease-out;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a8a8a8;
+}
+
 body { @apply bg-gray-50; }
