@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from "react";
 import api from "../services/api";
 import { useAuth } from "../services/auth.jsx";
+import AvatarDropdown from "../components/AvatarDropdown.jsx";
+import { Link } from "react-router-dom";
 
 export default function EmployeeDashboard() {
   const { user } = useAuth();
+  const [activeTab, setActiveTab] = useState("dashboard");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("USD");
   const [description, setDescription] = useState("");
@@ -11,35 +14,145 @@ export default function EmployeeDashboard() {
   const [category, setCategory] = useState("");
   const [paidBy, setPaidBy] = useState("");
   const [remarks, setRemarks] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [expenses, setExpenses] = useState([]);
   const [showForm, setShowForm] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState({
+    totalExpenses: 0,
+    pendingApproval: 0,
+    approvedAmount: 0,
+    thisMonthTotal: 0,
+  });
+  const [chartData, setChartData] = useState({
+    monthlyData: [],
+    categoryData: [],
+  });
 
   useEffect(() => {
     fetchExpenses();
   }, []);
 
   const fetchExpenses = async () => {
-    const res = await api.get("/expenses/my");
-    setExpenses(res.data);
+    try {
+      setLoading(true);
+      const res = await api.get("/expenses/my");
+      setExpenses(res.data);
+      calculateStats(res.data);
+    } catch (error) {
+      console.error("Error fetching expenses:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const calculateStats = (expenseData = expenses) => {
+    const now = new Date();
+    const thisMonth = expenseData.filter((exp) => {
+      const expDate = new Date(exp.createdAt);
+      return (
+        expDate.getMonth() === now.getMonth() &&
+        expDate.getFullYear() === now.getFullYear()
+      );
+    });
+
+    setStats({
+      totalExpenses: expenseData.length,
+      pendingApproval: expenseData.filter(
+        (exp) => exp.status === "pending" || exp.status === "in_progress"
+      ).length,
+      approvedAmount: expenseData
+        .filter((exp) => exp.status === "approved")
+        .reduce((sum, exp) => sum + exp.amount, 0),
+      thisMonthTotal: thisMonth.reduce((sum, exp) => sum + exp.amount, 0),
+    });
+
+    // Calculate chart data
+    calculateChartData(expenseData);
+  };
+
+  const calculateChartData = (expenseData) => {
+    const now = new Date();
+    const monthNames = [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ];
+
+    // Calculate monthly data for the last 6 months
+    const monthlyData = [];
+    for (let i = 5; i >= 0; i--) {
+      const targetDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const monthExpenses = expenseData.filter((exp) => {
+        const expDate = new Date(exp.createdAt);
+        return (
+          expDate.getMonth() === targetDate.getMonth() &&
+          expDate.getFullYear() === targetDate.getFullYear()
+        );
+      });
+
+      monthlyData.push({
+        month: monthNames[targetDate.getMonth()],
+        amount: monthExpenses.reduce((sum, exp) => sum + exp.amount, 0),
+      });
+    }
+
+    // Calculate category data
+    const categoryTotals = {};
+    expenseData.forEach((exp) => {
+      const category = exp.category || "Other";
+      categoryTotals[category] = (categoryTotals[category] || 0) + exp.amount;
+    });
+
+    const totalAmount = Object.values(categoryTotals).reduce(
+      (sum, amount) => sum + amount,
+      0
+    );
+    const categoryData = Object.entries(categoryTotals)
+      .map(([category, amount]) => ({
+        label: category,
+        amount: amount,
+        percentage:
+          totalAmount > 0 ? Math.round((amount / totalAmount) * 100) : 0,
+      }))
+      .sort((a, b) => b.amount - a.amount);
+
+    setChartData({
+      monthlyData,
+      categoryData,
+    });
   };
 
   const submitExpense = async (e) => {
     e.preventDefault();
-    const isSubmit = e.target.name === 'submit';
-    await api.post("/expenses", { 
-      amount, 
-      currency, 
-      description, 
-      merchant, 
-      category, 
-      paid_by: paidBy, 
-      remarks, 
-      date,
-      submit: isSubmit
-    });
-    resetForm();
-    fetchExpenses();
+    const isSubmit = e.target.name === "submit";
+    try {
+      await api.post("/expenses", {
+        amount: parseFloat(amount),
+        currency,
+        description,
+        merchant,
+        category,
+        paid_by: paidBy,
+        remarks,
+        date,
+        submit: isSubmit,
+      });
+      resetForm();
+      fetchExpenses();
+      setShowForm(false);
+    } catch (error) {
+      console.error("Error submitting expense:", error);
+    }
   };
 
   const resetForm = () => {
@@ -49,241 +162,576 @@ export default function EmployeeDashboard() {
     setCategory("");
     setPaidBy("");
     setRemarks("");
-    setDate(new Date().toISOString().split('T')[0]);
-    setShowForm(false);
+    setDate(new Date().toISOString().split("T")[0]);
   };
 
-  const submitDraft = async (id) => {
-    await api.put(`/expenses/${id}/submit`);
-    fetchExpenses();
+  const formatCurrency = (amount, currency) => {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: currency || "USD",
+    }).format(amount);
   };
 
-  // Calculate summary
-  const summary = expenses.reduce((acc, expense) => {
-    if (expense.status === 'pending') {
-      acc.waiting += parseFloat(expense.amount) || 0;
-    } else if (expense.status === 'approved') {
-      acc.approved += parseFloat(expense.amount) || 0;
-    }
-    return acc;
-  }, { waiting: 0, approved: 0 });
+  const StatCard = ({ title, value, subtitle, icon, color = "blue" }) => (
+    <div className="stat-card">
+      <div className="flex items-center justify-between">
+        <div>
+          <div className={`text-2xl font-bold text-${color}-600`}>{value}</div>
+          <div className="text-sm text-gray-600 mt-1">{title}</div>
+          <div className="text-xs text-gray-500">{subtitle}</div>
+        </div>
+        <div className={`text-3xl text-${color}-400`}>{icon}</div>
+      </div>
+    </div>
+  );
 
   return (
-    <div className="max-w-6xl mx-auto">
-      <h2 className="text-2xl font-bold mb-4">Employee Dashboard</h2>
-      
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-        <div className="bg-yellow-100 p-4 rounded shadow">
-          <h3 className="font-semibold text-yellow-800">Waiting Approval</h3>
-          <p className="text-2xl font-bold text-yellow-900">{summary.waiting.toFixed(2)} {currency}</p>
-        </div>
-        <div className="bg-green-100 p-4 rounded shadow">
-          <h3 className="font-semibold text-green-800">Approved</h3>
-          <p className="text-2xl font-bold text-green-900">{summary.approved.toFixed(2)} {currency}</p>
-        </div>
-      </div>
-
-      {/* Action Buttons */}
-      <div className="flex gap-4 mb-6">
-        <button
-          onClick={() => setShowForm(!showForm)}
-          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-        >
-          {showForm ? 'Cancel' : 'New Expense'}
-        </button>
-        <button className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">
-          Upload Receipt
-        </button>
-      </div>
-
-      {/* Expense Form */}
-      {showForm && (
-        <div className="bg-white p-6 rounded shadow mb-6">
-          <h3 className="text-lg font-semibold mb-4">New Expense</h3>
-          <form onSubmit={submitExpense} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">Amount</label>
-          <input
-                  className="w-full p-2 border rounded"
-                  placeholder="0.00"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Currency</label>
-                <select
-                  className="w-full p-2 border rounded"
-            value={currency}
-            onChange={(e) => setCurrency(e.target.value)}
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <div className="nav-odoo sticky top-0 z-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-16">
+            <div className="flex items-center">
+              <h1 className="text-xl font-bold text-gray-900">
+                <Link to="/" className="hover:underline">
+                  Expense Manager
+                </Link>
+              </h1>
+              <div className="ml-8 flex space-x-4">
+                <button
+                  onClick={() => setActiveTab("dashboard")}
+                  className={`nav-item ${
+                    activeTab === "dashboard" ? "active" : ""
+                  }`}
                 >
-                  <option value="USD">USD</option>
-                  <option value="EUR">EUR</option>
-                  <option value="GBP">GBP</option>
-                  <option value="INR">INR</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Category</label>
-                <select
-                  className="w-full p-2 border rounded"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
+                  Dashboard
+                </button>
+                <button
+                  onClick={() => setActiveTab("expenses")}
+                  className={`nav-item ${
+                    activeTab === "expenses" ? "active" : ""
+                  }`}
                 >
-                  <option value="">Select Category</option>
-                  <option value="Food">Food</option>
-                  <option value="Travel">Travel</option>
-                  <option value="Transportation">Transportation</option>
-                  <option value="Accommodation">Accommodation</option>
-                  <option value="Office Supplies">Office Supplies</option>
-                  <option value="Entertainment">Entertainment</option>
-                  <option value="Other">Other</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Paid By</label>
-                <select
-                  className="w-full p-2 border rounded"
-                  value={paidBy}
-                  onChange={(e) => setPaidBy(e.target.value)}
+                  My Expenses
+                </button>
+                <button
+                  onClick={() => setActiveTab("reports")}
+                  className={`nav-item ${
+                    activeTab === "reports" ? "active" : ""
+                  }`}
                 >
-                  <option value="">Select Payment Method</option>
-                  <option value="Cash">Cash</option>
-                  <option value="Card">Card</option>
-                  <option value="Bank Transfer">Bank Transfer</option>
-                  <option value="Company Card">Company Card</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Merchant</label>
-                <input
-                  className="w-full p-2 border rounded"
-                  placeholder="Merchant name"
-                  value={merchant}
-                  onChange={(e) => setMerchant(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Date</label>
-          <input
-                  type="date"
-                  className="w-full p-2 border rounded"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  required
-                />
+                  Reports
+                </button>
               </div>
             </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">Description</label>
-              <textarea
-                className="w-full p-2 border rounded"
-                placeholder="Expense description"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-                rows={3}
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">Remarks</label>
-              <textarea
-                className="w-full p-2 border rounded"
-                placeholder="Additional remarks"
-                value={remarks}
-                onChange={(e) => setRemarks(e.target.value)}
-                rows={2}
-              />
-            </div>
-            <div className="flex gap-4">
+            <div className="flex items-center space-x-4">
               <button
-                type="submit"
-                name="draft"
-                className="bg-gray-600 text-white px-6 py-2 rounded hover:bg-gray-700"
+                onClick={() => setShowForm(true)}
+                className="btn-odoo btn-primary"
               >
-                Save as Draft
+                <span className="mr-2">+</span>
+                New Expense
               </button>
-              <button
-                type="submit"
-                name="submit"
-                className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700"
-              >
-                Submit for Approval
-            </button>
+              <AvatarDropdown />
+            </div>
           </div>
-        </form>
-      </div>
-      )}
-
-      <div className="bg-white p-4 rounded shadow">
-        <h3 className="font-semibold mb-4">My Expenses</h3>
-        <div className="overflow-x-auto">
-        <table className="w-full table-auto border-collapse">
-          <thead>
-              <tr className="bg-gray-50">
-                <th className="p-3 text-left border-b">Description</th>
-                <th className="p-3 text-left border-b">Date</th>
-                <th className="p-3 text-left border-b">Category</th>
-                <th className="p-3 text-left border-b">Paid By</th>
-                <th className="p-3 text-left border-b">Merchant</th>
-                <th className="p-3 text-left border-b">Amount</th>
-                <th className="p-3 text-left border-b">Status</th>
-                <th className="p-3 text-left border-b">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {expenses.map((expense) => (
-                <tr key={expense.id} className="hover:bg-gray-50">
-                  <td className="p-3 border-b">
-                    <div>
-                      <div className="font-medium">{expense.description}</div>
-                      {expense.remarks && (
-                        <div className="text-sm text-gray-600">{expense.remarks}</div>
-                      )}
-                    </div>
-                  </td>
-                  <td className="p-3 border-b">{new Date(expense.date).toLocaleDateString()}</td>
-                  <td className="p-3 border-b">
-                    <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded text-sm">
-                      {expense.category || 'N/A'}
-                    </span>
-                  </td>
-                  <td className="p-3 border-b">{expense.paid_by || 'N/A'}</td>
-                  <td className="p-3 border-b">{expense.merchant || 'N/A'}</td>
-                  <td className="p-3 border-b font-medium">
-                    {expense.amount} {expense.currency}
-                  </td>
-                  <td className="p-3 border-b">
-                    <span className={`px-2 py-1 rounded text-sm ${
-                      expense.status === 'approved' ? 'bg-green-100 text-green-800' :
-                      expense.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                      expense.status === 'rejected' ? 'bg-red-100 text-red-800' :
-                      'bg-gray-100 text-gray-800'
-                    }`}>
-                      {expense.status.charAt(0).toUpperCase() + expense.status.slice(1)}
-                    </span>
-                  </td>
-                  <td className="p-3 border-b">
-                    {expense.status === 'draft' && (
-                      <button
-                        onClick={() => submitDraft(expense.id)}
-                        className="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700"
-                      >
-                        Submit
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </div>
-        {expenses.length === 0 && (
-          <div className="text-center py-8 text-gray-500">
-            No expenses found. Create your first expense above.
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Dashboard Tab */}
+        {activeTab === "dashboard" && (
+          <div className="space-y-8">
+            {/* Statistics Cards */}
+            <div className="grid-responsive">
+              <StatCard
+                title="Total Expenses"
+                value={stats.totalExpenses}
+                subtitle="All time"
+                icon="📊"
+                color="blue"
+              />
+              <StatCard
+                title="Pending Approval"
+                value={stats.pendingApproval}
+                subtitle="Awaiting review"
+                icon="⏳"
+                color="yellow"
+              />
+              <StatCard
+                title="Approved Amount"
+                value={formatCurrency(stats.approvedAmount)}
+                subtitle="This year"
+                icon="✅"
+                color="green"
+              />
+              <StatCard
+                title="This Month"
+                value={formatCurrency(stats.thisMonthTotal)}
+                subtitle="Current period"
+                icon="📅"
+                color="purple"
+              />
+            </div>
+
+            {/* Recent Expenses */}
+            <div className="card-odoo">
+              <div className="card-header">
+                <h3 className="text-lg font-semibold text-gray-900">
+                  Recent Expenses
+                </h3>
+              </div>
+              <div className="card-body">
+                {loading ? (
+                  <div className="flex justify-center py-8">
+                    <div className="spinner"></div>
+                  </div>
+                ) : expenses.length === 0 ? (
+                  <div className="text-center py-8 text-gray-500">
+                    <div className="text-4xl mb-4">📄</div>
+                    <div>No expenses found</div>
+                    <button
+                      onClick={() => setShowForm(true)}
+                      className="btn-odoo btn-primary mt-4"
+                    >
+                      Create your first expense
+                    </button>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="table-odoo">
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Description</th>
+                          <th>Merchant</th>
+                          <th>Amount</th>
+                          <th>Status</th>
+                          <th>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {expenses.slice(0, 10).map((expense) => (
+                          <tr key={expense.id}>
+                            <td>
+                              {new Date(
+                                expense.date || expense.createdAt
+                              ).toLocaleDateString()}
+                            </td>
+                            <td className="font-medium">
+                              {expense.description || "No description"}
+                            </td>
+                            <td>{expense.merchant || "-"}</td>
+                            <td className="font-semibold">
+                              {formatCurrency(expense.amount, expense.currency)}
+                            </td>
+                            <td>
+                              <span
+                                className={`status-badge status-${expense.status}`}
+                              >
+                                {expense.status}
+                              </span>
+                            </td>
+                            <td>
+                              {expense.status === "draft" && (
+                                <button
+                                  onClick={() => {
+                                    setAmount(expense.amount.toString());
+                                    setCurrency(expense.currency);
+                                    setDescription(expense.description || "");
+                                    setMerchant(expense.merchant || "");
+                                    setCategory(expense.category || "");
+                                    setPaidBy(expense.paid_by || "");
+                                    setRemarks(expense.remarks || "");
+                                    setDate(
+                                      expense.date
+                                        ? new Date(expense.date)
+                                            .toISOString()
+                                            .split("T")[0]
+                                        : date
+                                    );
+                                    setShowForm(true);
+                                  }}
+                                  className="text-blue-600 hover:text-blue-800 text-sm font-medium"
+                                >
+                                  Edit
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Expenses Tab */}
+        {activeTab === "expenses" && (
+          <div className="space-y-6">
+            <div className="card-odoo">
+              <div className="card-header">
+                <div className="flex justify-between items-center">
+                  <h3 className="text-lg font-semibold text-gray-900">
+                    All Expenses
+                  </h3>
+                  <button
+                    onClick={() => setShowForm(true)}
+                    className="btn-odoo btn-primary"
+                  >
+                    <span className="mr-2">+</span>
+                    Add Expense
+                  </button>
+                </div>
+              </div>
+              <div className="card-body">
+                {loading ? (
+                  <div className="flex justify-center py-8">
+                    <div className="spinner"></div>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="table-odoo">
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Description</th>
+                          <th>Merchant</th>
+                          <th>Category</th>
+                          <th>Amount</th>
+                          <th>Status</th>
+                          <th>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {expenses.map((expense) => (
+                          <tr key={expense.id}>
+                            <td>
+                              {new Date(
+                                expense.date || expense.createdAt
+                              ).toLocaleDateString()}
+                            </td>
+                            <td className="font-medium">
+                              {expense.description || "No description"}
+                            </td>
+                            <td>{expense.merchant || "-"}</td>
+                            <td>{expense.category || "-"}</td>
+                            <td className="font-semibold">
+                              {formatCurrency(expense.amount, expense.currency)}
+                            </td>
+                            <td>
+                              <span
+                                className={`status-badge status-${expense.status}`}
+                              >
+                                {expense.status}
+                              </span>
+                            </td>
+                            <td>
+                              {expense.status === "draft" && (
+                                <button
+                                  onClick={() => {
+                                    setAmount(expense.amount.toString());
+                                    setCurrency(expense.currency);
+                                    setDescription(expense.description || "");
+                                    setMerchant(expense.merchant || "");
+                                    setCategory(expense.category || "");
+                                    setPaidBy(expense.paid_by || "");
+                                    setRemarks(expense.remarks || "");
+                                    setDate(
+                                      expense.date
+                                        ? new Date(expense.date)
+                                            .toISOString()
+                                            .split("T")[0]
+                                        : date
+                                    );
+                                    setShowForm(true);
+                                  }}
+                                  className="text-blue-600 hover:text-blue-800 text-sm font-medium"
+                                >
+                                  Edit
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Reports Tab */}
+        {activeTab === "reports" && (
+          <div className="space-y-6">
+            <div className="card-odoo">
+              <div className="card-header">
+                <h3 className="text-lg font-semibold text-gray-900">
+                  Expense Analytics
+                </h3>
+              </div>
+              <div className="card-body">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="chart-container">
+                    <h4 className="font-semibold mb-4">
+                      Monthly Spending Trend
+                    </h4>
+                    <div className="bg-white p-4 rounded-lg border">
+                      <div className="space-y-2">
+                        {chartData.monthlyData.length > 0 ? (
+                          chartData.monthlyData.map((monthData, index) => {
+                            const maxAmount = Math.max(
+                              ...chartData.monthlyData.map((m) => m.amount),
+                              1
+                            );
+                            return (
+                              <div
+                                key={monthData.month}
+                                className="flex items-center space-x-3"
+                              >
+                                <div className="w-12 text-sm font-medium text-gray-600">
+                                  {monthData.month}
+                                </div>
+                                <div className="flex-1 bg-gray-200 rounded-full h-6 relative">
+                                  <div
+                                    className="bg-blue-600 h-6 rounded-full flex items-center justify-end px-2"
+                                    style={{
+                                      width: `${Math.max(
+                                        (monthData.amount / maxAmount) * 100,
+                                        5
+                                      )}%`,
+                                    }}
+                                  >
+                                    <span className="text-white text-xs font-semibold">
+                                      ${monthData.amount.toFixed(0)}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })
+                        ) : (
+                          <div className="text-center text-gray-500 py-8">
+                            No expense data available
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="chart-container">
+                    <h4 className="font-semibold mb-4">Expense Categories</h4>
+                    <div className="bg-white p-4 rounded-lg border">
+                      <div className="flex items-center justify-center">
+                        <div className="text-center space-y-4">
+                          {chartData.categoryData.length > 0 ? (
+                            chartData.categoryData.map((category, index) => {
+                              const colors = [
+                                "bg-blue-500",
+                                "bg-green-500",
+                                "bg-purple-500",
+                                "bg-orange-500",
+                                "bg-red-500",
+                                "bg-yellow-500",
+                                "bg-indigo-500",
+                                "bg-pink-500",
+                                "bg-gray-500",
+                              ];
+                              const color = colors[index % colors.length];
+
+                              return (
+                                <div
+                                  key={category.label}
+                                  className="flex items-center space-x-3"
+                                >
+                                  <div
+                                    className={`w-4 h-4 rounded ${color}`}
+                                  ></div>
+                                  <div className="flex-1 text-left">
+                                    <div className="text-sm font-medium">
+                                      {category.label}
+                                    </div>
+                                    <div className="text-xs text-gray-500">
+                                      {category.percentage}% ($
+                                      {category.amount.toFixed(0)})
+                                    </div>
+                                  </div>
+                                  <div className="w-16 bg-gray-200 rounded-full h-2">
+                                    <div
+                                      className={`h-2 rounded-full ${color}`}
+                                      style={{
+                                        width: `${category.percentage}%`,
+                                      }}
+                                    ></div>
+                                  </div>
+                                </div>
+                              );
+                            })
+                          ) : (
+                            <div className="text-gray-500 py-8">
+                              No expense categories available
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Add Expense Modal */}
+        {showForm && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-90vh overflow-y-auto">
+              <div className="card-header">
+                <div className="flex justify-between items-center">
+                  <h3 className="text-lg font-semibold text-gray-900">
+                    Add New Expense
+                  </h3>
+                  <button
+                    onClick={() => {
+                      setShowForm(false);
+                      resetForm();
+                    }}
+                    className="text-gray-500 hover:text-gray-700"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+              <div className="card-body">
+                <form onSubmit={submitExpense} className="form-odoo">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="form-group">
+                      <label className="form-label">Amount *</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        className="form-control"
+                        placeholder="0.00"
+                        value={amount}
+                        onChange={(e) => setAmount(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Currency</label>
+                      <select
+                        className="form-control"
+                        value={currency}
+                        onChange={(e) => setCurrency(e.target.value)}
+                      >
+                        <option value="USD">USD - US Dollar</option>
+                        <option value="EUR">EUR - Euro</option>
+                        <option value="GBP">GBP - British Pound</option>
+                        <option value="INR">INR - Indian Rupee</option>
+                      </select>
+                    </div>
+                    <div className="form-group md:col-span-2">
+                      <label className="form-label">Description</label>
+                      <input
+                        type="text"
+                        className="form-control"
+                        placeholder="What was this expense for?"
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Merchant</label>
+                      <input
+                        type="text"
+                        className="form-control"
+                        placeholder="Where did you spend?"
+                        value={merchant}
+                        onChange={(e) => setMerchant(e.target.value)}
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Category</label>
+                      <select
+                        className="form-control"
+                        value={category}
+                        onChange={(e) => setCategory(e.target.value)}
+                      >
+                        <option value="">Select category</option>
+                        <option value="Travel">Travel</option>
+                        <option value="Meals">Meals & Entertainment</option>
+                        <option value="Office">Office Supplies</option>
+                        <option value="Equipment">Equipment</option>
+                        <option value="Other">Other</option>
+                      </select>
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Date</label>
+                      <input
+                        type="date"
+                        className="form-control"
+                        value={date}
+                        onChange={(e) => setDate(e.target.value)}
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Paid By</label>
+                      <select
+                        className="form-control"
+                        value={paidBy}
+                        onChange={(e) => setPaidBy(e.target.value)}
+                      >
+                        <option value="">Select payment method</option>
+                        <option value="Personal Card">Personal Card</option>
+                        <option value="Company Card">Company Card</option>
+                        <option value="Cash">Cash</option>
+                        <option value="Bank Transfer">Bank Transfer</option>
+                      </select>
+                    </div>
+                    <div className="form-group md:col-span-2">
+                      <label className="form-label">Remarks</label>
+                      <textarea
+                        className="form-control"
+                        rows="3"
+                        placeholder="Additional notes or comments..."
+                        value={remarks}
+                        onChange={(e) => setRemarks(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end space-x-4 mt-6">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowForm(false);
+                        resetForm();
+                      }}
+                      className="btn-odoo btn-secondary"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      name="draft"
+                      className="btn-odoo btn-secondary"
+                    >
+                      Save Draft
+                    </button>
+                    <button
+                      type="submit"
+                      name="submit"
+                      className="btn-odoo btn-primary"
+                    >
+                      Submit for Approval
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
           </div>
         )}
       </div>
