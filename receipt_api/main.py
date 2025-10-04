@@ -95,7 +95,7 @@ def parse_with_rules(text: str) -> dict:
 # Load Hugging Face LLM
 model_name = "google/flan-t5-small"
 tokenizer = AutoTokenizer.from_pretrained(model_name, token=HF_TOKEN)
-model = AutoModelForSeq2SeqLM.from_pretrained(model_name, device_map="auto", token=HF_TOKEN)
+model = AutoModelForSeq2SeqLM.from_pretrained(model_name, device_map=None, token=HF_TOKEN)
 generator = pipeline("text2text-generation", model=model, tokenizer=tokenizer)
 
 def parse_with_llm(text: str) -> dict:
