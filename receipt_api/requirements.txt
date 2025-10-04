@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+pytesseract
+pillow
+torch
+transformers
+huggingface_hub
