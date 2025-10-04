@@ -18,18 +18,21 @@ export default function ManagerDashboard() {
   const fetchExchangeRates = async () => {
     try {
       // Using a free currency API
-      const response = await fetch('https://api.exchangerate-api.com/v4/latest/USD');
+      const response = await fetch(
+        "https://api.exchangerate-api.com/v4/latest/USD"
+      );
       const data = await response.json();
       setExchangeRates(data.rates);
     } catch (error) {
-      console.error('Failed to fetch exchange rates:', error);
+      console.error("Failed to fetch exchange rates:", error);
     }
   };
 
-  const convertCurrency = (amount, fromCurrency, toCurrency = 'USD') => {
+  const convertCurrency = (amount, fromCurrency, toCurrency = "USD") => {
     if (fromCurrency === toCurrency) return amount;
-    if (!exchangeRates[fromCurrency] || !exchangeRates[toCurrency]) return amount;
-    
+    if (!exchangeRates[fromCurrency] || !exchangeRates[toCurrency])
+      return amount;
+
     const usdAmount = amount / exchangeRates[fromCurrency];
     return usdAmount * exchangeRates[toCurrency];
   };
@@ -69,35 +72,46 @@ export default function ManagerDashboard() {
               {approvals.map((approval) => {
                 const expense = approval.Expense;
                 const user = expense?.User;
-                const convertedAmount = convertCurrency(expense?.amount, expense?.currency, 'USD');
-                
+                const convertedAmount = convertCurrency(
+                  expense?.amount,
+                  expense?.currency,
+                  "USD"
+                );
+
                 return (
                   <tr key={approval.id} className="hover:bg-gray-50">
                     <td className="p-3 border-b">
                       <div>
-                        <div className="font-medium">{expense?.description}</div>
+                        <div className="font-medium">
+                          {expense?.description}
+                        </div>
                         <div className="text-sm text-gray-600">
                           {expense?.merchant && `Merchant: ${expense.merchant}`}
                         </div>
                         {expense?.remarks && (
-                          <div className="text-sm text-gray-500">{expense.remarks}</div>
+                          <div className="text-sm text-gray-500">
+                            {expense.remarks}
+                          </div>
                         )}
                       </div>
                     </td>
                     <td className="p-3 border-b">
                       <div>
                         <div className="font-medium">{user?.name}</div>
-                        <div className="text-sm text-gray-600">{user?.email}</div>
+                        <div className="text-sm text-gray-600">
+                          {user?.email}
+                        </div>
                       </div>
                     </td>
                     <td className="p-3 border-b">
                       <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded text-sm">
-                        {expense?.category || 'N/A'}
+                        {expense?.category || "N/A"}
                       </span>
                     </td>
                     <td className="p-3 border-b">
                       <span className="px-2 py-1 bg-yellow-100 text-yellow-800 rounded text-sm">
-                        {expense?.status?.charAt(0).toUpperCase() + expense?.status?.slice(1)}
+                        {expense?.status?.charAt(0).toUpperCase() +
+                          expense?.status?.slice(1)}
                       </span>
                     </td>
                     <td className="p-3 border-b">
