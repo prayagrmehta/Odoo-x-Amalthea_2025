@@ -28,9 +28,9 @@ const createApprovalWorkflow = async (expense, userId, companyId) => {
   if (rules.length > 0) {
     const rule = rules[0]; // Get highest priority rule
 
-    if (rule.rule_type === "sequential" && rule.step_order) {
+    if (rule.ruleType === "sequential" && rule.stepOrder) {
       // Sequential approval: Manager -> Finance -> Director
-      const roles = JSON.parse(rule.step_order);
+      const roles = JSON.parse(rule.stepOrder);
 
       for (let i = 0; i < roles.length; i++) {
         const approvers = await prisma.user.findMany({
@@ -45,7 +45,7 @@ const createApprovalWorkflow = async (expense, userId, companyId) => {
           });
         }
       }
-    } else if (rule.rule_type === "specific_approver" && rule.approver_id) {
+    } else if (rule.ruleType === "specific_approver" && rule.approverId) {
       // Specific approver (e.g., CFO)
       approvals.push({
         expenseId: expense.id,
@@ -53,7 +53,7 @@ const createApprovalWorkflow = async (expense, userId, companyId) => {
         stepNo: 1,
         status: "pending",
       });
-    } else if (rule.rule_type === "percentage") {
+    } else if (rule.ruleType === "percentage") {
       // Percentage-based: Get all managers
       const managers = await prisma.user.findMany({
         where: {
@@ -72,9 +72,9 @@ const createApprovalWorkflow = async (expense, userId, companyId) => {
   } else if (managerRelation) {
     // Default: Direct manager approval
     approvals.push({
-      expense_id: expense.id,
-      approver_id: managerRelation.manager_id,
-      step_no: 1,
+      expenseId: expense.id,
+      approverId: managerRelation.managerId,
+      stepNo: 1,
       status: "pending",
     });
   }
@@ -100,10 +100,23 @@ router.post("/", authenticateToken, async (req, res) => {
       submit,
     } = req.body;
 
+    // Validate required fields
+    if (!amount) {
+      return res.status(400).json({ error: "Amount is required" });
+    }
+
+    // Validate amount
+    const numericAmount = parseFloat(amount);
+    if (isNaN(numericAmount) || numericAmount <= 0) {
+      return res
+        .status(400)
+        .json({ error: "Amount must be a valid positive number" });
+    }
+
     const expense = await prisma.expense.create({
       data: {
-        user: { connect: { id: req.user.id } },
-        amount,
+        User: { connect: { id: req.user.id } },
+        amount: numericAmount,
         currency: currency || "USD",
         description,
         merchant,
@@ -117,14 +130,12 @@ router.post("/", authenticateToken, async (req, res) => {
       await createApprovalWorkflow(expense, req.user.id, req.user.company_id);
     }
 
-    res
-      .status(201)
-      .json({
-        message: submit
-          ? "Expense submitted successfully"
-          : "Expense saved as draft",
-        expense,
-      });
+    res.status(201).json({
+      message: submit
+        ? "Expense submitted successfully"
+        : "Expense saved as draft",
+      expense,
+    });
   } catch (error) {
     console.error("Submit expense error:", error);
     res.status(500).json({ error: "Failed to submit expense" });

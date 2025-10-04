@@ -52,10 +52,33 @@ router.post(
         });
       }
 
+      // Validate and convert numeric fields
+      let numericThreshold = null;
+      if (threshold !== undefined && threshold !== null) {
+        numericThreshold = parseFloat(threshold);
+        if (isNaN(numericThreshold)) {
+          return res
+            .status(400)
+            .json({ error: "Threshold must be a valid number" });
+        }
+      }
+
+      let numericAmountThreshold = 0;
+      if (amount_threshold !== undefined && amount_threshold !== null) {
+        numericAmountThreshold = parseFloat(amount_threshold);
+        if (isNaN(numericAmountThreshold) || numericAmountThreshold < 0) {
+          return res
+            .status(400)
+            .json({
+              error: "Amount threshold must be a valid non-negative number",
+            });
+        }
+      }
+
       // Validate based on rule_type
       if (
         rule_type === "percentage" &&
-        (!threshold || threshold < 0 || threshold > 100)
+        (!numericThreshold || numericThreshold < 0 || numericThreshold > 100)
       ) {
         return res.status(400).json({
           error: "Threshold must be between 0 and 100 for percentage rules",
@@ -80,7 +103,7 @@ router.post(
           ruleType: rule_type,
           threshold:
             rule_type === "percentage" || rule_type === "hybrid"
-              ? threshold
+              ? numericThreshold
               : null,
           approverId:
             rule_type === "specific_approver" || rule_type === "hybrid"
@@ -88,7 +111,7 @@ router.post(
               : null,
           stepOrder:
             rule_type === "sequential" ? JSON.stringify(step_order) : null,
-          amountThreshold: amount_threshold || 0,
+          amountThreshold: numericAmountThreshold,
         },
       });
 
@@ -123,20 +146,40 @@ router.put(
       if (!rule)
         return res.status(404).json({ error: "Approval rule not found" });
 
+      // Validate and convert numeric fields for update
+      let numericThreshold = rule.threshold;
+      if (threshold !== undefined) {
+        numericThreshold = threshold === null ? null : parseFloat(threshold);
+        if (threshold !== null && isNaN(numericThreshold)) {
+          return res
+            .status(400)
+            .json({ error: "Threshold must be a valid number" });
+        }
+      }
+
+      let numericAmountThreshold = rule.amountThreshold;
+      if (amount_threshold !== undefined) {
+        numericAmountThreshold = parseFloat(amount_threshold);
+        if (isNaN(numericAmountThreshold) || numericAmountThreshold < 0) {
+          return res
+            .status(400)
+            .json({
+              error: "Amount threshold must be a valid non-negative number",
+            });
+        }
+      }
+
       const updated = await prisma.approvalRule.update({
         where: { id: Number(id) },
         data: {
           ruleType: rule_type || rule.ruleType,
-          threshold: threshold !== undefined ? threshold : rule.threshold,
+          threshold: numericThreshold,
           approverId: approver_id !== undefined ? approver_id : rule.approverId,
           stepOrder:
             step_order !== undefined
               ? JSON.stringify(step_order)
               : rule.stepOrder,
-          amountThreshold:
-            amount_threshold !== undefined
-              ? amount_threshold
-              : rule.amountThreshold,
+          amountThreshold: numericAmountThreshold,
         },
       });
 
