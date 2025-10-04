@@ -53,7 +53,7 @@ export default function ManagerDashboard() {
     ).length;
 
     const totalAmount = approvalData.reduce(
-      (sum, approval) => sum + (approval.amount || 0),
+      (sum, approval) => sum + (approval.Expense?.amount || 0),
       0
     );
 
@@ -264,17 +264,18 @@ export default function ManagerDashboard() {
                         >
                           <div>
                             <div className="font-medium text-sm">
-                              {approval.User?.name}
+                              {approval.Expense?.User?.name || "Unknown User"}
                             </div>
                             <div className="text-xs text-gray-500">
-                              {approval.description}
+                              {approval.Expense?.description ||
+                                "No description"}
                             </div>
                           </div>
                           <div className="text-right">
                             <div className="font-semibold text-sm">
                               {formatCurrency(
-                                approval.amount,
-                                approval.currency
+                                approval.Expense?.amount || 0,
+                                approval.Expense?.currency || "USD"
                               )}
                             </div>
                             <span
@@ -344,40 +345,42 @@ export default function ManagerDashboard() {
                             <td>
                               <div>
                                 <div className="font-medium">
-                                  {approval.User?.name || "Unknown"}
+                                  {approval.Expense?.User?.name || "Unknown"}
                                 </div>
                                 <div className="text-sm text-gray-500">
-                                  {approval.User?.email}
+                                  {approval.Expense?.User?.email}
                                 </div>
                               </div>
                             </td>
                             <td>
                               {new Date(
-                                approval.date || approval.createdAt
+                                approval.Expense?.date ||
+                                  approval.Expense?.createdAt
                               ).toLocaleDateString()}
                             </td>
                             <td>
                               <div>
                                 <div className="font-medium">
-                                  {approval.description || "No description"}
+                                  {approval.Expense?.description ||
+                                    "No description"}
                                 </div>
                                 <div className="text-sm text-gray-500">
-                                  {approval.merchant}
+                                  {approval.Expense?.merchant}
                                 </div>
                               </div>
                             </td>
                             <td className="font-semibold">
                               {formatCurrency(
-                                approval.amount,
-                                approval.currency
+                                approval.Expense?.amount || 0,
+                                approval.Expense?.currency || "USD"
                               )}
-                              {approval.currency !== "USD" && (
+                              {approval.Expense?.currency !== "USD" && (
                                 <div className="text-xs text-gray-500">
                                   ≈{" "}
                                   {formatCurrency(
                                     convertCurrency(
-                                      approval.amount,
-                                      approval.currency,
+                                      approval.Expense?.amount || 0,
+                                      approval.Expense?.currency || "USD",
                                       "USD"
                                     ),
                                     "USD"
