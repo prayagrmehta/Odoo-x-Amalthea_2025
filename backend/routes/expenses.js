@@ -376,4 +376,41 @@ router.get("/:id/approval-history", authenticateToken, async (req, res) => {
   }
 });
 
+// Delete expense (only allowed for draft expenses by the owner)
+router.delete("/:id", authenticateToken, async (req, res) => {
+  try {
+    const expenseId = parseInt(req.params.id);
+    const userId = req.user.id;
+
+    // First check if expense exists and belongs to user
+    const expense = await prisma.expense.findFirst({
+      where: {
+        id: expenseId,
+        userId: userId,
+      },
+    });
+
+    if (!expense) {
+      return res.status(404).json({ error: "Expense not found" });
+    }
+
+    // Only allow deletion of draft expenses
+    if (expense.status !== "draft") {
+      return res.status(400).json({
+        error: "Only draft expenses can be deleted",
+      });
+    }
+
+    // Delete the expense
+    await prisma.expense.delete({
+      where: { id: expenseId },
+    });
+
+    res.json({ message: "Expense deleted successfully" });
+  } catch (error) {
+    console.error("Delete expense error:", error);
+    res.status(500).json({ error: "Failed to delete expense" });
+  }
+});
+
 module.exports = router;

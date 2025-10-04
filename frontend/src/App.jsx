@@ -21,7 +21,7 @@ const ProtectedRoute = ({ children, roles }) => {
 
 const WelcomePage = () => {
   const { user } = useAuth();
-  
+
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Hero Section */}
@@ -37,25 +37,34 @@ const WelcomePage = () => {
               Expense Manager
             </h1>
             <p className="text-xl text-gray-600 mb-8 max-w-3xl mx-auto">
-              Streamline your expense management with our professional, 
-              Odoo-inspired platform. Track, approve, and analyze expenses with ease.
+              Streamline your expense management with our professional,
+              Odoo-inspired platform. Track, approve, and analyze expenses with
+              ease.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               {!user ? (
                 <>
-                  <Link to="/login" className="btn-odoo btn-primary px-8 py-3 text-lg">
+                  <Link
+                    to="/login"
+                    className="btn-odoo btn-primary px-8 py-3 text-lg"
+                  >
                     Get Started
                   </Link>
-                  <Link to="/signup" className="btn-odoo btn-secondary px-8 py-3 text-lg">
+                  <Link
+                    to="/signup"
+                    className="btn-odoo btn-secondary px-8 py-3 text-lg"
+                  >
                     Create Account
                   </Link>
                 </>
               ) : (
-                <Link 
+                <Link
                   to={
-                    user.role === "admin" ? "/admin" :
-                    user.role === "manager" || user.role === "finance" ? "/manager" :
-                    "/employee"
+                    user.role === "admin"
+                      ? "/admin"
+                      : user.role === "manager" || user.role === "finance"
+                      ? "/manager"
+                      : "/employee"
                   }
                   className="btn-odoo btn-primary px-8 py-3 text-lg"
                 >
@@ -82,17 +91,23 @@ const WelcomePage = () => {
             <div className="text-center">
               <div className="text-5xl mb-4">📊</div>
               <h3 className="text-xl font-semibold mb-2">Smart Analytics</h3>
-              <p className="text-gray-600">Get insights into spending patterns and budget allocation</p>
+              <p className="text-gray-600">
+                Get insights into spending patterns and budget allocation
+              </p>
             </div>
             <div className="text-center">
               <div className="text-5xl mb-4">⚡</div>
               <h3 className="text-xl font-semibold mb-2">Fast Approvals</h3>
-              <p className="text-gray-600">Streamlined approval workflows for efficient processing</p>
+              <p className="text-gray-600">
+                Streamlined approval workflows for efficient processing
+              </p>
             </div>
             <div className="text-center">
               <div className="text-5xl mb-4">🔒</div>
               <h3 className="text-xl font-semibold mb-2">Secure & Compliant</h3>
-              <p className="text-gray-600">Enterprise-grade security with full audit trails</p>
+              <p className="text-gray-600">
+                Enterprise-grade security with full audit trails
+              </p>
             </div>
           </div>
         </div>
