@@ -1,6 +1,6 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
-const { User, Company } = require("../models");
+const prisma = require("../prisma/client");
 
 const router = express.Router();
 
@@ -18,21 +18,27 @@ router.post("/create-user", async (req, res) => {
     // Ensure company exists or create one
     let company;
     if (company_name) {
-      company = await Company.findOne({ where: { name: company_name } });
+      company = await prisma.company.findUnique({
+        where: { name: company_name },
+      });
       if (!company)
-        company = await Company.create({ name: company_name, currency: "USD" });
+        company = await prisma.company.create({
+          data: { name: company_name, currency: "USD" },
+        });
     } else {
-      company = await Company.findOne();
+      company = await prisma.company.findFirst();
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const user = await User.create({
-      name,
-      email,
-      password: hashedPassword,
-      company_id: company ? company.id : 1,
-      role: role || "employee",
+    const user = await prisma.user.create({
+      data: {
+        name,
+        email,
+        password: hashedPassword,
+        companyId: company ? company.id : 1,
+        role: role || "employee",
+      },
     });
 
     res

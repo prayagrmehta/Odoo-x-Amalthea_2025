@@ -1,6 +1,6 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
-const { User, EmployeeManager, Company } = require("../models");
+const prisma = require("../prisma/client");
 const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 
 const router = express.Router();
@@ -12,15 +12,16 @@ router.get(
   authorizeRoles("admin"),
   async (req, res) => {
     try {
-      const users = await User.findAll({
-        where: { company_id: req.user.company_id },
-        attributes: ["id", "name", "email", "role", "manager_id", "createdAt"],
-        include: [
-          {
-            model: Company,
-            attributes: ["name", "currency"],
-          },
-        ],
+      const users = await prisma.user.findMany({
+        where: { companyId: req.user.company_id },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          companyId: true,
+          createdAt: true,
+        },
       });
 
       res.json(users);
@@ -41,33 +42,33 @@ router.post(
       const { name, email, password, role, manager_id } = req.body;
 
       // Check if user exists
-      const existingUser = await User.findOne({ where: { email } });
-      if (existingUser) {
+      const existingUser = await prisma.user.findUnique({ where: { email } });
+      if (existingUser)
         return res.status(400).json({ error: "Email already registered" });
-      }
 
-      // Hash password
       const hashedPassword = await bcrypt.hash(password, 10);
 
-      // Create user
-      const user = await User.create({
-        name,
-        email,
-        password: hashedPassword,
-        company_id: req.user.company_id,
-        role: role || "employee",
-        manager_id: manager_id || null,
-      });
-
-      res.status(201).json({
-        message: "User created successfully",
-        user: {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
+      const user = await prisma.user.create({
+        data: {
+          name,
+          email,
+          password: hashedPassword,
+          role: role || "employee",
+          company: { connect: { id: req.user.company_id } },
         },
       });
+
+      res
+        .status(201)
+        .json({
+          message: "User created successfully",
+          user: {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+          },
+        });
     } catch (error) {
       console.error("Create user error:", error);
       res.status(500).json({ error: "Failed to create user" });
@@ -85,24 +86,22 @@ router.put(
       const { id } = req.params;
       const { role } = req.body;
 
-      const user = await User.findOne({
-        where: { id, company_id: req.user.company_id },
+      const user = await prisma.user.findFirst({
+        where: { id: Number(id), companyId: req.user.company_id },
       });
+      if (!user) return res.status(404).json({ error: "User not found" });
 
-      if (!user) {
-        return res.status(404).json({ error: "User not found" });
-      }
-
-      user.role = role;
-      await user.save();
-
+      const updated = await prisma.user.update({
+        where: { id: Number(id) },
+        data: { role },
+      });
       res.json({
         message: "Role updated successfully",
         user: {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
+          id: updated.id,
+          name: updated.name,
+          email: updated.email,
+          role: updated.role,
         },
       });
     } catch (error) {
@@ -122,35 +121,31 @@ router.put(
       const { id } = req.params;
       const { manager_id } = req.body;
 
-      const user = await User.findOne({
-        where: { id, company_id: req.user.company_id },
+      const user = await prisma.user.findFirst({
+        where: { id: Number(id), companyId: req.user.company_id },
       });
+      if (!user) return res.status(404).json({ error: "User not found" });
 
-      if (!user) {
-        return res.status(404).json({ error: "User not found" });
-      }
-
-      // If manager_id is provided, verify manager exists
       if (manager_id) {
-        const manager = await User.findOne({
-          where: { id: manager_id, company_id: req.user.company_id },
+        const manager = await prisma.user.findFirst({
+          where: { id: Number(manager_id), companyId: req.user.company_id },
         });
-        if (!manager) {
+        if (!manager)
           return res.status(404).json({ error: "Manager not found" });
-        }
       }
 
-      user.manager_id = manager_id || null;
-      await user.save();
-
+      const updated = await prisma.user.update({
+        where: { id: Number(id) },
+        data: { managerId: manager_id || null },
+      });
       res.json({
         message: "Manager updated successfully",
         user: {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          manager_id: user.manager_id,
+          id: updated.id,
+          name: updated.name,
+          email: updated.email,
+          role: updated.role,
+          manager_id: updated.managerId,
         },
       });
     } catch (error) {
@@ -170,35 +165,37 @@ router.post(
       const { employee_id, manager_id } = req.body;
 
       // Verify both users exist and belong to same company
-      const employee = await User.findOne({
-        where: { id: employee_id, company_id: req.user.company_id },
+      const employee = await prisma.user.findFirst({
+        where: { id: Number(employee_id), companyId: req.user.company_id },
       });
-      const manager = await User.findOne({
-        where: { id: manager_id, company_id: req.user.company_id },
+      const manager = await prisma.user.findFirst({
+        where: { id: Number(manager_id), companyId: req.user.company_id },
       });
 
-      if (!employee || !manager) {
+      if (!employee || !manager)
         return res.status(404).json({ error: "Employee or Manager not found" });
-      }
 
-      // Check if relationship already exists
-      const existing = await EmployeeManager.findOne({
-        where: { employee_id, manager_id },
+      const existing = await prisma.employeeManager.findFirst({
+        where: {
+          employeeId: Number(employee_id),
+          managerId: Number(manager_id),
+        },
       });
-
-      if (existing) {
+      if (existing)
         return res.status(400).json({ error: "Relationship already exists" });
-      }
 
-      const relationship = await EmployeeManager.create({
-        employee_id,
-        manager_id,
+      const relationship = await prisma.employeeManager.create({
+        data: {
+          employeeId: Number(employee_id),
+          managerId: Number(manager_id),
+        },
       });
-
-      res.status(201).json({
-        message: "Manager-Employee relationship created",
-        relationship,
-      });
+      res
+        .status(201)
+        .json({
+          message: "Manager-Employee relationship created",
+          relationship,
+        });
     } catch (error) {
       console.error("Create relationship error:", error);
       res.status(500).json({ error: "Failed to create relationship" });
@@ -209,17 +206,12 @@ router.post(
 // Get managers for current user
 router.get("/my-managers", authenticateToken, async (req, res) => {
   try {
-    const relationships = await EmployeeManager.findAll({
-      where: { employee_id: req.user.id },
-      include: [
-        {
-          model: User,
-          as: "Manager",
-          attributes: ["id", "name", "email", "role"],
-        },
-      ],
+    const relationships = await prisma.employeeManager.findMany({
+      where: { employeeId: req.user.id },
+      include: {
+        Manager: { select: { id: true, name: true, email: true, role: true } },
+      },
     });
-
     res.json(relationships);
   } catch (error) {
     console.error("Get managers error:", error);

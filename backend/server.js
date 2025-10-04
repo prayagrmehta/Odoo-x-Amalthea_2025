@@ -2,7 +2,7 @@ const express = require("express");
 const cors = require("cors");
 require("dotenv").config();
 
-const { sequelize } = require("./models");
+const prisma = require("./prisma/client");
 
 // Import routes
 const authRoutes = require("./routes/auth");
@@ -54,13 +54,9 @@ const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   try {
-    // Test database connection
-    await sequelize.authenticate();
-    console.log("✅ Database connection established successfully.");
-
-    // Sync models (use { force: true } only in development to reset DB)
-    await sequelize.sync({ alter: true });
-    console.log("✅ Database models synchronized.");
+    // Connect Prisma client
+    await prisma.$connect();
+    console.log("\u2705 Prisma connected to database.");
 
     // Start server
     app.listen(PORT, () => {

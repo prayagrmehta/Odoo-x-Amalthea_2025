@@ -1,5 +1,5 @@
 const express = require("express");
-const { ApprovalRule, Company } = require("../models");
+const prisma = require("../prisma/client");
 const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 
 const router = express.Router();
@@ -11,11 +11,10 @@ router.get(
   authorizeRoles("admin"),
   async (req, res) => {
     try {
-      const rules = await ApprovalRule.findAll({
-        where: { company_id: req.user.company_id },
-        order: [["amount_threshold", "DESC"]],
+      const rules = await prisma.approvalRule.findMany({
+        where: { companyId: req.user.company_id },
+        orderBy: { amountThreshold: "desc" },
       });
-
       res.json(rules);
     } catch (error) {
       console.error("Get approval rules error:", error);
@@ -53,10 +52,33 @@ router.post(
         });
       }
 
+      // Validate and convert numeric fields
+      let numericThreshold = null;
+      if (threshold !== undefined && threshold !== null) {
+        numericThreshold = parseFloat(threshold);
+        if (isNaN(numericThreshold)) {
+          return res
+            .status(400)
+            .json({ error: "Threshold must be a valid number" });
+        }
+      }
+
+      let numericAmountThreshold = 0;
+      if (amount_threshold !== undefined && amount_threshold !== null) {
+        numericAmountThreshold = parseFloat(amount_threshold);
+        if (isNaN(numericAmountThreshold) || numericAmountThreshold < 0) {
+          return res
+            .status(400)
+            .json({
+              error: "Amount threshold must be a valid non-negative number",
+            });
+        }
+      }
+
       // Validate based on rule_type
       if (
         rule_type === "percentage" &&
-        (!threshold || threshold < 0 || threshold > 100)
+        (!numericThreshold || numericThreshold < 0 || numericThreshold > 100)
       ) {
         return res.status(400).json({
           error: "Threshold must be between 0 and 100 for percentage rules",
@@ -75,26 +97,27 @@ router.post(
         });
       }
 
-      const rule = await ApprovalRule.create({
-        company_id: req.user.company_id,
-        rule_type,
-        threshold:
-          rule_type === "percentage" || rule_type === "hybrid"
-            ? threshold
-            : null,
-        approver_id:
-          rule_type === "specific_approver" || rule_type === "hybrid"
-            ? approver_id
-            : null,
-        step_order:
-          rule_type === "sequential" ? JSON.stringify(step_order) : null,
-        amount_threshold: amount_threshold || 0,
+      const rule = await prisma.approvalRule.create({
+        data: {
+          company: { connect: { id: req.user.company_id } },
+          ruleType: rule_type,
+          threshold:
+            rule_type === "percentage" || rule_type === "hybrid"
+              ? numericThreshold
+              : null,
+          approverId:
+            rule_type === "specific_approver" || rule_type === "hybrid"
+              ? approver_id
+              : null,
+          stepOrder:
+            rule_type === "sequential" ? JSON.stringify(step_order) : null,
+          amountThreshold: numericAmountThreshold,
+        },
       });
 
-      res.status(201).json({
-        message: "Approval rule created successfully",
-        rule,
-      });
+      res
+        .status(201)
+        .json({ message: "Approval rule created successfully", rule });
     } catch (error) {
       console.error("Create approval rule error:", error);
       res.status(500).json({ error: "Failed to create approval rule" });
@@ -117,32 +140,52 @@ router.put(
         step_order,
         amount_threshold,
       } = req.body;
+      const rule = await prisma.approvalRule.findFirst({
+        where: { id: Number(id), companyId: req.user.company_id },
+      });
+      if (!rule)
+        return res.status(404).json({ error: "Approval rule not found" });
 
-      const rule = await ApprovalRule.findOne({
-        where: {
-          id,
-          company_id: req.user.company_id,
+      // Validate and convert numeric fields for update
+      let numericThreshold = rule.threshold;
+      if (threshold !== undefined) {
+        numericThreshold = threshold === null ? null : parseFloat(threshold);
+        if (threshold !== null && isNaN(numericThreshold)) {
+          return res
+            .status(400)
+            .json({ error: "Threshold must be a valid number" });
+        }
+      }
+
+      let numericAmountThreshold = rule.amountThreshold;
+      if (amount_threshold !== undefined) {
+        numericAmountThreshold = parseFloat(amount_threshold);
+        if (isNaN(numericAmountThreshold) || numericAmountThreshold < 0) {
+          return res
+            .status(400)
+            .json({
+              error: "Amount threshold must be a valid non-negative number",
+            });
+        }
+      }
+
+      const updated = await prisma.approvalRule.update({
+        where: { id: Number(id) },
+        data: {
+          ruleType: rule_type || rule.ruleType,
+          threshold: numericThreshold,
+          approverId: approver_id !== undefined ? approver_id : rule.approverId,
+          stepOrder:
+            step_order !== undefined
+              ? JSON.stringify(step_order)
+              : rule.stepOrder,
+          amountThreshold: numericAmountThreshold,
         },
       });
 
-      if (!rule) {
-        return res.status(404).json({ error: "Approval rule not found" });
-      }
-
-      // Update fields
-      if (rule_type) rule.rule_type = rule_type;
-      if (threshold !== undefined) rule.threshold = threshold;
-      if (approver_id !== undefined) rule.approver_id = approver_id;
-      if (step_order !== undefined)
-        rule.step_order = JSON.stringify(step_order);
-      if (amount_threshold !== undefined)
-        rule.amount_threshold = amount_threshold;
-
-      await rule.save();
-
       res.json({
         message: "Approval rule updated successfully",
-        rule,
+        rule: updated,
       });
     } catch (error) {
       console.error("Update approval rule error:", error);
@@ -159,20 +202,12 @@ router.delete(
   async (req, res) => {
     try {
       const { id } = req.params;
-
-      const rule = await ApprovalRule.findOne({
-        where: {
-          id,
-          company_id: req.user.company_id,
-        },
+      const rule = await prisma.approvalRule.findFirst({
+        where: { id: Number(id), companyId: req.user.company_id },
       });
-
-      if (!rule) {
+      if (!rule)
         return res.status(404).json({ error: "Approval rule not found" });
-      }
-
-      await rule.destroy();
-
+      await prisma.approvalRule.delete({ where: { id: Number(id) } });
       res.json({ message: "Approval rule deleted successfully" });
     } catch (error) {
       console.error("Delete approval rule error:", error);

@@ -1,17 +1,18 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-const { User, Company } = require("../models");
+const prisma = require("../prisma/client");
 
 const router = express.Router();
 
 // Signup
 router.post("/signup", async (req, res) => {
   try {
-    const { name, email, password, company_name, role, country, currency } = req.body;
+    const { name, email, password, company_name, role, country, currency } =
+      req.body;
 
     // Check if user exists
-    const existingUser = await User.findOne({ where: { email } });
+    const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
       return res.status(400).json({ error: "Email already registered" });
     }
@@ -19,9 +20,8 @@ router.post("/signup", async (req, res) => {
     // Create company if first user (admin)
     let company;
     if (company_name) {
-      company = await Company.create({ 
-        name: company_name,
-        currency: currency || 'USD'
+      company = await prisma.company.create({
+        data: { name: company_name, currency: currency || "USD" },
       });
     }
 
@@ -29,12 +29,15 @@ router.post("/signup", async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     // Create user
-    const user = await User.create({
-      name,
-      email,
-      password: hashedPassword,
-      company_id: company ? company.id : 1,
-      role: role || (company ? "admin" : "employee"),
+    const user = await prisma.user.create({
+      data: {
+        name,
+        email,
+        password: hashedPassword,
+        company: { connect: { id: company ? company.id : 1 } },
+        role: role || (company ? "admin" : "employee"),
+      },
+      include: { company: true },
     });
 
     // Generate JWT
@@ -52,7 +55,7 @@ router.post("/signup", async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
-        company_id: user.company_id,
+        company_id: user.companyId,
       },
     });
   } catch (error) {
@@ -67,7 +70,7 @@ router.post("/login", async (req, res) => {
     const { email, password } = req.body;
 
     // Find user
-    const user = await User.findOne({ where: { email } });
+    const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
       return res.status(401).json({ error: "Invalid credentials" });
     }
@@ -93,7 +96,7 @@ router.post("/login", async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
-        company_id: user.company_id,
+        company_id: user.companyId,
       },
     });
   } catch (error) {
@@ -124,8 +127,9 @@ router.post("/forgot-password", async (req, res) => {
     // In a real application, you would send this password via email
     // For now, we'll just return it (remove this in production)
     res.json({
-      message: "Password reset successfully. Check your email for the new password.",
-      newPassword: randomPassword // Remove this in production
+      message:
+        "Password reset successfully. Check your email for the new password.",
+      newPassword: randomPassword, // Remove this in production
     });
   } catch (error) {
     console.error("Forgot password error:", error);
