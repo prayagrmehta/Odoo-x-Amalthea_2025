@@ -76,7 +76,6 @@ router.get(
         },
       });
 
-      // Transform data to include manager_id for frontend compatibility
       const usersWithManagerId = users.map((user) => ({
         ...user,
         manager_id: user.managedBy[0]?.Manager?.id || null,
@@ -91,7 +90,6 @@ router.get(
   }
 );
 
-// Create new user (Admin only)
 router.post(
   "/",
   authenticateToken,

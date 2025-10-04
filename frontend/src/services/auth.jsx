@@ -15,8 +15,18 @@ export function AuthProvider({ children }) {
     if (token) {
       localStorage.setItem("token", token);
       api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+    } else {
+      delete api.defaults.headers.common["Authorization"];
     }
   }, [token]);
+
+  // Initialize API headers on mount
+  useEffect(() => {
+    const storedToken = localStorage.getItem("token");
+    if (storedToken) {
+      api.defaults.headers.common["Authorization"] = `Bearer ${storedToken}`;
+    }
+  }, []);
 
   const login = (token, user) => {
     setToken(token);
